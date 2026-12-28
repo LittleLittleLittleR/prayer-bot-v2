@@ -1,35 +1,44 @@
-"""Stores prayer requests in a SQLite file."""
+"""Stores prayer requests in a Postgres database."""
 
 import os
-import sqlite3
 from collections.abc import Iterator
 from contextlib import contextmanager
 
-SCHEMA = """
+import psycopg
+from psycopg.rows import dict_row
+
+CREATE_TABLES = """
 CREATE TABLE IF NOT EXISTS requests (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
-    user_id INTEGER NOT NULL,
+    id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    user_id BIGINT NOT NULL,
     user_name TEXT NOT NULL,
     text TEXT NOT NULL,
     visibility TEXT NOT NULL,
-    anonymous INTEGER NOT NULL,
-    created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ', 'now'))
+    anonymous BOOLEAN NOT NULL,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now()
 )
 """
 
 
 @contextmanager
-def open_db() -> Iterator[sqlite3.Connection]:
-    """Open the database, and save the changes only if the block succeeds.
+def open_db() -> Iterator[psycopg.Connection]:
+    """Connect to the database, and save the changes only if the block succeeds.
 
     Use it inside a route, not as a FastAPI dependency. A dependency can save in a
     different worker thread, and many saves at once then block each other.
     """
-    db = sqlite3.connect(os.environ.get("DATABASE_PATH") or "prayers.db")
-    db.row_factory = sqlite3.Row
-    try:
-        with db:
-            db.execute(SCHEMA)
-            yield db
-    finally:
-        db.close()
+    with psycopg.connect(
+        os.environ["DATABASE_URL"],
+        row_factory=dict_row,
+        # Neon shares its connections between requests, so statements can't be kept.
+        prepare_threshold=None,
+        connect_timeout=10,
+    ) as db:
+        yield db
+
+
+def create_tables() -> None:
+    with open_db() as db:
+        # Two servers may start at once, so the second waits for the first.
+        db.execute("SELECT pg_advisory_xact_lock(1)")
+        db.execute(CREATE_TABLES)
