@@ -1,9 +1,16 @@
 # Prayer bot
 
-A Telegram Mini App for prayer requests. People can add, edit and delete their
-own requests, and choose who sees each one: only themselves, or everyone using the
-bot, with or without their name. The backend uses FastAPI and Postgres, and the page
-is in [`frontend/prayer-bot`](../../frontend/prayer-bot).
+How to set up the prayer bot and develop it. To see what the app does, read the
+[main README](../../README.md). This folder holds the backend, which uses FastAPI and
+Postgres. The page is in [`frontend/prayer-bot`](../../frontend/prayer-bot).
+
+- [Put it online](#put-it-online)
+- [Run it on your computer](#run-it-on-your-computer)
+- [Work on it](#work-on-it)
+- [How the code is laid out](#how-the-code-is-laid-out)
+- [API](#api)
+- [Database](#database)
+- [How sign-in works](#how-sign-in-works)
 
 ## Put it online
 
@@ -17,29 +24,41 @@ It runs on the free plans of [Vercel](https://vercel.com) and
    with the token, for the **Production** environment only. Then deploy.
 3. In the project's **Storage** tab, create a Neon database on the free plan, in
    Singapore, and connect it to the project for **Production** only. Otherwise, code
-   from unmerged branches could change real requests. This adds `DATABASE_URL`.
-   Redeploy so that the app can use it. Until then, the page won't open.
+   from unmerged branches could change real requests. If Neon offers **Auth**, turn it
+   off, because the app doesn't use it. Connecting adds `DATABASE_URL`. Redeploy so that
+   the app can use it. Until then, the page won't open.
 4. Send `/setmenubutton` to BotFather, pick your bot, and send the project's
-   `https://….vercel.app` address and a button name. A keyboard button won't work,
-   because Telegram sends no user details with it.
+   `https://….vercel.app` address and a button name. Use the short address under
+   **Domains** in Vercel. Longer ones can stay on an old deployment. A keyboard
+   button won't work, because Telegram sends no user details with it.
 5. Open your bot's chat and tap the button beside the message box.
 
 After that, every merge into `main` updates the bot. `vercel.json` holds the build
-settings. On phones the page opens as a half-height panel. Telegram Desktop always
-uses a separate window.
+settings. Vercel may also deploy other branches, but those copies won't open, because
+they have no token or database. On phones the page opens as a half-height panel.
+Telegram Desktop always uses a separate window.
+
+If something is wrong:
+
+| What you see | What to check |
+| --- | --- |
+| The page doesn't open at all | `DATABASE_URL` is set for Production, and you redeployed after adding it |
+| "Something went wrong" | `TELEGRAM_BOT_TOKEN` is set for Production, and you redeployed after adding it |
+| "Your session has ended", even after reopening | The token belongs to the same bot that you opened |
 
 ## Run it on your computer
 
-You need [uv](https://docs.astral.sh/uv/), Node.js and a Postgres database, such as a
-second free Neon project. Don't use the live one, so that tests can't change real
-requests.
+You need [uv](https://docs.astral.sh/uv/), Node.js 22.13 or newer, and a Postgres
+database, such as a second free Neon project. Don't use the live one, so that trying
+things out can't change real requests. uv installs the right Python for you.
 
 1. In `frontend/prayer-bot`, run:
    ```
    npm ci
    npm run build
    ```
-2. In this folder, copy `.env.example` to a new file named `.env`, and fill it in.
+2. In this folder, copy `.env.example` to a new file named `.env`, and fill it in. Use
+   the token of a second bot, not the live one. Never commit this file.
 3. In this folder, run:
    ```
    uv run --env-file .env fastapi run
@@ -48,12 +67,92 @@ requests.
 The page is now at http://localhost:8000. In a normal browser it only says to open
 it from Telegram, because Telegram provides the sign-in.
 
+### Try it in Telegram
+
+Telegram only opens `https` addresses, so your computer needs a temporary public one.
+Use any tunnel tool that gives port 8000 an `https` address. Send that address to
+BotFather with `/setmenubutton` for your second bot, then open that bot. Its token must
+be the one in your `.env`. After changing the page, run `npm run build` again. Close
+the tunnel when you finish, because anyone with the address can reach your computer's
+copy of the app.
+
 ## Work on it
 
-- Tests: `uv run pytest`. They use a made-up token and start their own temporary
-  database, so they need no setup.
-- Live reload: run `uv run --env-file .env fastapi dev` here and `npm run dev` in
-  the frontend folder, which passes `/api` calls on to this server.
+- **Tests:** run `uv run pytest`. They use a made-up token and start their own temporary
+  database, so they need no setup. They need Python 3.12, because `pgserver`, which
+  starts that database, has no builds for newer versions. `.python-version` makes uv
+  choose 3.12.
+- **Live reload:** run `uv run --env-file .env fastapi dev` here and `npm run dev` in
+  the frontend folder, then open http://localhost:5173. That server passes `/api` calls
+  on to this one.
+- **Before you merge:** run the tests here, and `npm run lint` and `npm run build` in the
+  frontend folder. Nothing runs them for you, and a merge into `main` updates the bot.
+
+## How the code is laid out
+
+| File | What it does |
+| --- | --- |
+| `main.py` | The API routes and the rules for valid input. It also serves the built page |
+| `telegram_auth.py` | Checks Telegram's signature and works out who the user is |
+| `database.py` | Creates the table and opens database connections |
+| `tests/test_prayer_requests.py` | Tests the API, including who can see and change what |
+| `dist/` | The built page. `npm run build` creates it, and Git ignores it |
+
+To add a feature, work in this order:
+
+1. **Data:** if it needs a new table, add it in `database.py`. `create_tables` runs each
+   time the server starts, but it never changes a table that already exists. A new
+   column on `requests` also needs an `ALTER TABLE … ADD COLUMN IF NOT EXISTS` there.
+2. **API:** add a route in `main.py`, above the line that serves the page. Give it a
+   `user: User` parameter so that only signed-in users can call it. In changes to a
+   request, check `user_id` so that people can only change their own.
+3. **Tests:** cover what should work, and what other users must not see or do.
+4. **Page:** add the call in `api.ts`, then the button or view. See the
+   [page's guide](../../frontend/prayer-bot/README.md).
+
+## API
+
+| Route | What it does |
+| --- | --- |
+| `GET /api/prayer-requests` | Lists the user's own requests, newest first |
+| `GET /api/prayer-requests/public` | Lists the 100 newest shared requests |
+| `POST /api/prayer-requests` | Adds a request |
+| `PUT /api/prayer-requests/{id}` | Replaces one of the user's own requests |
+| `DELETE /api/prayer-requests/{id}` | Deletes one of the user's own requests |
+
+`POST` and `PUT` need all three fields:
+
+```json
+{ "text": "For my exams", "visibility": "public", "anonymous": true }
+```
+
+`text` is 1 to 1,000 characters, and `visibility` is `only_me` or `public`. Every call
+needs the header `Authorization: tma <initData>`, where `initData` is the signed text
+that Telegram gives the page.
+
+| Error | Meaning |
+| --- | --- |
+| 401 | The sign-in is missing, wrong or too old |
+| 404 | The request doesn't exist, or belongs to someone else |
+| 422 | The input is not valid |
+| 503 | The server has no `TELEGRAM_BOT_TOKEN` |
+
+While the server runs, http://localhost:8000/docs lists the routes and fields. You
+can't try them out there, because it has no Telegram sign-in.
+
+## Database
+
+There is one table, `requests`:
+
+| Column | What it holds |
+| --- | --- |
+| `id` | The request's number. The newest has the highest |
+| `user_id` | The requester's Telegram user ID. The API never sends it to anyone |
+| `user_name` | Their Telegram first name when they last saved the request |
+| `text` | The request |
+| `visibility` | `only_me` or `public` |
+| `anonymous` | Whether to hide the name from other users. The name is still stored |
+| `created_at` | When the request was added. Editing doesn't change it |
 
 ## How sign-in works
 
