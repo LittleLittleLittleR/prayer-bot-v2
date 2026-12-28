@@ -7,20 +7,33 @@ import time
 from concurrent.futures import ThreadPoolExecutor
 from urllib.parse import urlencode
 
+import pgserver
 import pytest
 from fastapi.testclient import TestClient
 
+from database import open_db
 from main import app
 
 TOKEN = "123456:made-up-token-for-tests"
 URL = "/api/prayer-requests"
 
 
+@pytest.fixture(scope="session")
+def database_url(tmp_path_factory):
+    """Start a throwaway Postgres server, so tests never touch a real database."""
+    server = pgserver.get_server(tmp_path_factory.mktemp("postgres"))
+    yield server.get_uri()
+    server.cleanup()
+
+
 @pytest.fixture
-def client(tmp_path, monkeypatch):
+def client(database_url, monkeypatch):
     monkeypatch.setenv("TELEGRAM_BOT_TOKEN", TOKEN)
-    monkeypatch.setenv("DATABASE_PATH", str(tmp_path / "test.db"))
-    return TestClient(app)
+    monkeypatch.setenv("DATABASE_URL", database_url)
+    with TestClient(app) as test_client:
+        with open_db() as db:
+            db.execute("TRUNCATE requests")
+        yield test_client
 
 
 def sign(fields: dict, token: str = TOKEN) -> dict:
@@ -108,7 +121,7 @@ def test_rejects_unknown_visibility_and_huge_ids(client):
     assert client.delete(f"{URL}/{2**70}", headers=login()).status_code == 422
 
 
-@pytest.mark.parametrize("text", ["", "   ", "x" * 1001, None])
+@pytest.mark.parametrize("text", ["", "   ", "x" * 1001, "zero\0", None])
 def test_rejects_bad_text(client, text):
     assert client.post(URL, json=body(text), headers=login()).status_code == 422
     assert client.get(URL, headers=login()).json() == []
@@ -148,7 +161,6 @@ def test_many_saves_at_once_all_succeed(client):
     def save(number: int) -> int:
         return client.post(URL, json=body(str(number)), headers=login()).status_code
 
-    # The "with" keeps one event loop, and so one shared pool of worker threads.
-    with client, ThreadPoolExecutor(60) as pool:
+    with ThreadPoolExecutor(60) as pool:
         assert set(pool.map(save, range(60))) == {201}
     assert len(client.get(URL, headers=login()).json()) == 60

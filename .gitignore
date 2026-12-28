@@ -4,6 +4,10 @@ __pycache__/
 *.py[cod]
 .pytest_cache/
 
+# The built page, and Vercel's local files
+dist/
+.vercel/
+
 # Secrets and local settings (.env.example is safe to share)
 .env
 .env.*
