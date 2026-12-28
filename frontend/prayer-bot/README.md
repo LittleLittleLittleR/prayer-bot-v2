@@ -1,75 +1,44 @@
-# React + TypeScript + Vite
+# Prayer bot page
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+The page people see when they open the prayer bot in Telegram. It is built with React,
+TypeScript and Vite. The [main README](../../README.md) shows what it looks like.
 
-Currently, two official plugins are available:
+## Files
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+| File | What it does |
+| --- | --- |
+| `index.html` | Loads Telegram's script, then the app |
+| `src/App.tsx` | The whole screen: the tabs, the list, and when the form is open |
+| `src/RequestCard.tsx` | One request, with its Edit and Delete buttons |
+| `src/RequestForm.tsx` | The form for adding or editing a request |
+| `src/api.ts` | All calls to the backend, their types and their error messages |
+| `src/telegram.ts` | The parts of Telegram's script that the page uses |
+| `src/index.css` | Colours, taken from the user's Telegram theme |
+| `src/App.css` | Layout and styles |
 
-## React Compiler
+## Commands
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+You need Node.js 22.13 or newer. Run `npm ci` in this folder first.
 
-## Expanding the ESLint configuration
+| Command | What it does |
+| --- | --- |
+| `npm run dev` | Serves the page at http://localhost:5173 and reloads it as you edit |
+| `npm run build` | Checks the types and builds the page for the backend |
+| `npm run lint` | Looks for common mistakes |
 
-If you are developing a production application, we recommend updating the configuration to enable type-aware lint rules:
+`npm run build` puts the page in `backend/prayer-bot/dist`, and the backend serves it
+from there. Git ignores that folder. When the app is put online, Vercel builds the page
+again, so you never commit the result.
 
-```js
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
+## Developing the page
 
-      // Remove tseslint.configs.recommended and replace with this
-      tseslint.configs.recommendedTypeChecked,
-      // Alternatively, use this for stricter rules
-      tseslint.configs.strictTypeChecked,
-      // Optionally, add this for stylistic rules
-      tseslint.configs.stylisticTypeChecked,
+Start the backend first, as described in its
+[guide](../../backend/prayer-bot/README.md#run-it-on-your-computer), then run
+`npm run dev`. Calls to `/api` go to the backend at http://localhost:8000.
 
-      // Other configs...
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
+In a normal browser the page only says to open it from Telegram, because Telegram
+provides the sign-in. To see the rest, follow
+[Try it in Telegram](../../backend/prayer-bot/README.md#try-it-in-telegram).
 
-```
-
-You can also install [eslint-plugin-react-x](https://npmx.dev/package/eslint-plugin-react-x) and [eslint-plugin-react-dom](https://npmx.dev/package/eslint-plugin-react-dom) for React-specific lint rules:
-
-```js
-// eslint.config.js
-import reactX from 'eslint-plugin-react-x'
-import reactDom from 'eslint-plugin-react-dom'
-
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
-      // Enable lint rules for React
-      reactX.configs['recommended-typescript'],
-      // Enable lint rules for React DOM
-      reactDom.configs.recommended,
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
-
-```
+There are no automated tests for the page. Before you merge a change, run
+`npm run lint` and `npm run build`, and try the page.

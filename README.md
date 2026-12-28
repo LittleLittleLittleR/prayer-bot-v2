@@ -1,0 +1,86 @@
+# Prayer bot
+
+A small Telegram app for keeping and sharing prayer requests. It opens inside
+Telegram, so there is nothing to install and no account to create.
+
+It is for groups who already talk on Telegram, such as churches, small groups and
+friends. In a busy chat, prayer requests scroll away and are forgotten. Here they stay
+in one list. You can also ask for prayer without giving your name, or keep a request
+to yourself.
+
+**Status:** early version. No public bot has been announced yet, but you can
+[set up your own](backend/prayer-bot/README.md#put-it-online).
+
+| Your requests | Adding one | Everyone's requests |
+| --- | --- | --- |
+| ![The Mine tab, listing two of the user's own requests with Edit and Delete buttons](docs/images/mine.png) | ![The form for a new request, with Everyone using the bot and Hide my name chosen](docs/images/add.png) | ![The Everyone tab, listing requests from three people, one of them shown as Anonymous](docs/images/everyone.png) |
+
+The names and requests in these pictures are made up.
+
+## How to use it
+
+Open the bot's chat in Telegram and tap the menu button beside the message box. On a
+phone the app opens as a half-height panel. Telegram Desktop opens a separate window.
+
+- **Add:** tap **Add prayer request**, write up to 1,000 characters, choose who can see
+  it, then tap **Save**.
+- **Edit:** tap **Edit** under one of your requests. You can change the text and who
+  sees it.
+- **Delete:** tap **Delete**, then **Yes, delete**. You can't undo this.
+
+You can only edit or delete your own requests. If the app says your session has ended,
+close it and open it again from the bot.
+
+### Who can see a request
+
+| Your choice | What other users see |
+| --- | --- |
+| **Only me** (already chosen for a new request) | Nothing |
+| **Everyone using the bot** | Your request, its date and your Telegram first name |
+| **Everyone using the bot**, with **Hide my name** | Your request and its date, from "Anonymous" |
+
+The **Mine** tab shows all your own requests. The **Everyone** tab shows the 100 newest
+shared requests, including yours. "Everyone" means anyone who opens the bot, not only
+people you know.
+
+**Whoever runs the bot can still read everything in its database.** That includes "Only
+me" requests, and the names and Telegram user IDs behind "Anonymous" ones. Don't write
+anything you would not want them to read.
+
+## How it works
+
+```mermaid
+flowchart TD
+    T[Telegram] -->|opens it with signed user details| P[Page<br>React]
+    P -->|sends requests with those details| B[Backend<br>FastAPI]
+    B -->|checks the signature, then reads or saves| D[(Postgres)]
+```
+
+The backend also serves the page, so the whole app runs from one address. Telegram's
+signature proves who the user is, so there are no passwords.
+
+## What is in this repository
+
+| Folder | What it holds |
+| --- | --- |
+| [`backend/prayer-bot`](backend/prayer-bot) | The API, the sign-in check, the database code and the tests |
+| [`frontend/prayer-bot`](frontend/prayer-bot) | The page that people see |
+| [`docs/images`](docs/images) | The pictures above |
+
+## Set it up or work on it
+
+- [Put it online](backend/prayer-bot/README.md#put-it-online) with your own bot, on
+  free plans.
+- [Run it on your computer](backend/prayer-bot/README.md#run-it-on-your-computer), then
+  [change it](backend/prayer-bot/README.md#work-on-it).
+- [Work on the page](frontend/prayer-bot/README.md).
+
+## Planned, not built yet
+
+In no promised order:
+
+- Send a prayer for a request, and notify the person who asked.
+- Follow a request and get status updates.
+- Get a daily reminder to pray.
+- Make groups inside the bot.
+- Share a request with chosen people only.
