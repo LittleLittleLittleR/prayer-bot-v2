@@ -9,6 +9,7 @@ import hmac
 import json
 import os
 import time
+from dataclasses import dataclass
 from typing import Annotated
 from urllib.parse import parse_qsl
 
@@ -18,8 +19,14 @@ MAX_AGE_SECONDS = 24 * 60 * 60
 CLOCK_SKEW_SECONDS = 60
 
 
-def read_user_id(init_data: str, bot_token: str) -> int:
-    """Return the Telegram user id, or raise ValueError if initData is not valid."""
+@dataclass
+class TelegramUser:
+    id: int
+    name: str
+
+
+def read_user(init_data: str, bot_token: str) -> TelegramUser:
+    """Return the Telegram user, or raise ValueError if initData is not valid."""
     fields = dict(parse_qsl(init_data, keep_blank_values=True))
     received_hash = fields.pop("hash", "")
     check_string = "\n".join(f"{key}={value}" for key, value in sorted(fields.items()))
@@ -33,10 +40,11 @@ def read_user_id(init_data: str, bot_token: str) -> int:
         raise ValueError("sign-in has expired")
     if "user" not in fields:
         raise ValueError("no user in sign-in")
-    return int(json.loads(fields["user"])["id"])
+    user = json.loads(fields["user"])
+    return TelegramUser(id=int(user["id"]), name=str(user.get("first_name", "")))
 
 
-def current_user_id(authorization: Annotated[str, Header()] = "") -> int:
+def current_user(authorization: Annotated[str, Header()] = "") -> TelegramUser:
     """FastAPI dependency: the signed-in user, from an "Authorization: tma <initData>" header."""
     bot_token = os.environ.get("TELEGRAM_BOT_TOKEN", "")
     if not bot_token:
@@ -46,6 +54,6 @@ def current_user_id(authorization: Annotated[str, Header()] = "") -> int:
     try:
         if scheme != "tma":
             raise ValueError("missing sign-in")
-        return read_user_id(init_data, bot_token)
+        return read_user(init_data, bot_token)
     except (ValueError, KeyError, TypeError):
         raise HTTPException(401, "Please reopen the app from Telegram.") from None

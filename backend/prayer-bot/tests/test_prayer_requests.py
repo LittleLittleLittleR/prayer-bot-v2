@@ -32,30 +32,85 @@ def sign(fields: dict, token: str = TOKEN) -> dict:
 
 
 def login(user_id: int = 1, age: int = 0, token: str = TOKEN) -> dict:
-    user = json.dumps({"id": user_id, "first_name": "Grace 🙏"})
+    user = json.dumps({"id": user_id, "first_name": f"User {user_id}"})
     return sign({"user": user, "auth_date": str(int(time.time()) - age)}, token)
 
 
+def body(text, visibility="only_me", anonymous=False) -> dict:
+    return {"text": text, "visibility": visibility, "anonymous": anonymous}
+
+
 def test_add_and_view(client):
-    first = client.post(URL, json={"text": "  For my family 🙏  "}, headers=login())
+    first = client.post(URL, json=body("  For my family 🙏  "), headers=login())
     assert first.status_code == 201
     assert first.json()["text"] == "For my family 🙏"
-    second = client.post(URL, json={"text": "For exams"}, headers=login())
+    second = client.post(URL, json=body("For exams"), headers=login())
 
     listed = client.get(URL, headers=login()).json()
     assert listed == [second.json(), first.json()]
 
 
 def test_users_cannot_see_each_others_requests(client):
-    client.post(URL, json={"text": "Private"}, headers=login(1))
+    client.post(URL, json=body("Private"), headers=login(1))
 
     assert client.get(URL, headers=login(2)).json() == []
     assert len(client.get(URL, headers=login(1)).json()) == 1
 
 
+def test_edit(client):
+    request_id = client.post(URL, json=body("Exam"), headers=login()).json()["id"]
+    changes = body("Exams", "public", anonymous=True)
+    edited = client.put(f"{URL}/{request_id}", json=changes, headers=login())
+    assert edited.status_code == 200
+    assert client.get(URL, headers=login()).json() == [edited.json()]
+    assert changes.items() <= edited.json().items()
+
+
+def test_delete(client):
+    request_id = client.post(URL, json=body("Done"), headers=login()).json()["id"]
+    assert client.delete(f"{URL}/{request_id}", headers=login()).status_code == 204
+    assert client.get(URL, headers=login()).json() == []
+    assert client.delete(f"{URL}/{request_id}", headers=login()).status_code == 404
+
+
+def test_edit_must_say_who_can_see_it(client):
+    added = client.post(URL, json=body("Hi", "public", anonymous=True), headers=login())
+    url = f"{URL}/{added.json()['id']}"
+    changes = {"text": "Hi again", "visibility": "public"}
+    assert client.put(url, json=changes, headers=login()).status_code == 422
+
+
+def test_only_public_requests_are_shown_to_others(client):
+    client.post(URL, json=body("Secret"), headers=login(1))
+    client.post(URL, json=body("Shared", "public"), headers=login(1))
+    [seen] = client.get(f"{URL}/public", headers=login(2)).json()
+    assert (seen["text"], seen["name"], seen["mine"]) == ("Shared", "User 1", False)
+    assert "user_id" not in seen
+
+
+def test_hidden_name_is_never_sent(client):
+    client.post(URL, json=body("Shared", "public", anonymous=True), headers=login(1))
+    response = client.get(f"{URL}/public", headers=login(2))
+    assert response.json()[0]["name"] is None
+    assert "User 1" not in response.text
+
+
+def test_users_cannot_change_each_others_requests(client):
+    mine = client.post(URL, json=body("Mine", "public"), headers=login(1))
+    url = f"{URL}/{mine.json()['id']}"
+    assert client.put(url, json=body("Hacked"), headers=login(2)).status_code == 404
+    assert client.delete(url, headers=login(2)).status_code == 404
+    assert client.get(URL, headers=login(1)).json()[0]["text"] == "Mine"
+
+
+def test_rejects_unknown_visibility_and_huge_ids(client):
+    assert client.post(URL, json=body("Hi", "groups"), headers=login()).status_code == 422
+    assert client.delete(f"{URL}/{2**70}", headers=login()).status_code == 422
+
+
 @pytest.mark.parametrize("text", ["", "   ", "x" * 1001, None])
 def test_rejects_bad_text(client, text):
-    assert client.post(URL, json={"text": text}, headers=login()).status_code == 422
+    assert client.post(URL, json=body(text), headers=login()).status_code == 422
     assert client.get(URL, headers=login()).json() == []
 
 
@@ -91,7 +146,7 @@ def test_refuses_everyone_when_token_is_missing(client, monkeypatch):
 
 def test_many_saves_at_once_all_succeed(client):
     def save(number: int) -> int:
-        return client.post(URL, json={"text": str(number)}, headers=login()).status_code
+        return client.post(URL, json=body(str(number)), headers=login()).status_code
 
     # The "with" keeps one event loop, and so one shared pool of worker threads.
     with client, ThreadPoolExecutor(60) as pool:

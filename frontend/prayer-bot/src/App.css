@@ -9,17 +9,16 @@ h1 {
   font-size: 24px;
 }
 
-.hint,
-time {
+.hint {
   color: var(--hint);
 }
 
-[role='alert'] {
+[role='alert'],
+.danger {
   color: var(--danger);
 }
 
-form,
-li {
+.card {
   margin: 12px 0;
   padding: 14px 16px;
   border-radius: 12px;
@@ -32,7 +31,7 @@ ul {
   list-style: none;
 }
 
-li p {
+.card p {
   margin: 0;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
@@ -53,12 +52,43 @@ textarea {
 
 .actions {
   display: flex;
+  align-items: center;
   justify-content: flex-end;
   gap: 8px;
 }
 
-time {
+.card .hint {
+  margin-top: 4px;
   font-size: 14px;
+}
+
+nav {
+  display: flex;
+  margin-bottom: 12px;
+  border-radius: 10px;
+  background: var(--card);
+}
+
+nav button {
+  flex: 1;
+}
+
+nav [aria-pressed='true'] {
+  box-shadow: inset 0 -3px var(--accent);
+  font-weight: 600;
+}
+
+fieldset {
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+fieldset label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 36px;
 }
 
 button {
@@ -78,7 +108,7 @@ button.primary {
   font-weight: 600;
 }
 
-main > button.primary {
+button.wide {
   width: 100%;
 }
 

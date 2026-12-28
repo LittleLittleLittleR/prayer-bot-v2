@@ -1,40 +1,46 @@
 import { useEffect, useState } from 'react'
-import type { FormEvent } from 'react'
-import { addRequest, listRequests } from './api'
-import type { PrayerRequest } from './api'
+import { listRequests } from './api'
+import type { PrayerRequest, Tab } from './api'
+import { RequestCard } from './RequestCard'
+import { RequestForm } from './RequestForm'
 import { telegram } from './telegram'
 import './App.css'
 
-const MAX_LENGTH = 1000
-
 function App() {
-  /** null until the first load has finished. */
+  const [tab, setTab] = useState<Tab>('mine')
+  /** Going up by one loads the list again. */
+  const [loadCount, setLoadCount] = useState(0)
+  /** null while the list is loading. */
   const [requests, setRequests] = useState<PrayerRequest[] | null>(null)
   const [error, setError] = useState('')
-  const [busy, setBusy] = useState(false)
-  const [adding, setAdding] = useState(false)
-  const [text, setText] = useState('')
+  /** What the form is open for: a new request, an existing one, or null if closed. */
+  const [editing, setEditing] = useState<'new' | PrayerRequest | null>(null)
+
+  useEffect(() => telegram?.ready(), [])
 
   useEffect(() => {
     if (!telegram?.initData) return
-    telegram.ready()
-    listRequests().then(setRequests, (e: Error) => setError(e.message))
-  }, [])
-
-  async function handleAdd(event: FormEvent) {
-    event.preventDefault()
-    setBusy(true)
-    setError('')
-    try {
-      const added = await addRequest(text)
-      setRequests((current) => [added, ...(current ?? [])])
-      setText('')
-      setAdding(false)
-    } catch (e) {
-      setError((e as Error).message)
-    } finally {
-      setBusy(false)
+    let current = true // false once a newer load has started
+    listRequests(tab).then(
+      (loaded) => current && setRequests(loaded),
+      (e: Error) => current && setError(e.message),
+    )
+    return () => {
+      current = false
     }
+  }, [tab, loadCount])
+
+  /** Loads the list again without closing an open form. */
+  function reload() {
+    setError('')
+    setLoadCount((count) => count + 1)
+  }
+
+  function show(nextTab: Tab) {
+    setTab(nextTab)
+    setRequests(null)
+    setEditing(null)
+    reload()
   }
 
   if (!telegram?.initData) {
@@ -46,57 +52,57 @@ function App() {
     )
   }
 
+  // The form takes over the page, so nothing else can close it and lose typed text.
+  if (editing) {
+    return (
+      <main>
+        <h1>{editing === 'new' ? 'New prayer request' : 'Edit prayer request'}</h1>
+        <RequestForm
+          request={editing === 'new' ? undefined : editing}
+          onSaved={() => show(editing === 'new' ? 'mine' : tab)}
+          onCancel={() => setEditing(null)}
+        />
+      </main>
+    )
+  }
+
   return (
     <main>
-      <h1>My prayer requests</h1>
-      {error && <p role="alert">{error}</p>}
-
-      {requests && !adding && (
-        <button className="primary" onClick={() => setAdding(true)}>
-          Add prayer request
+      <h1>Prayer requests</h1>
+      <nav>
+        <button aria-pressed={tab === 'mine'} onClick={() => show('mine')}>
+          Mine
         </button>
-      )}
-      {adding && (
-        <form onSubmit={handleAdd}>
-          <label htmlFor="text">What would you like prayer for?</label>
-          <textarea
-            id="text"
-            rows={4}
-            maxLength={MAX_LENGTH}
-            value={text}
-            onChange={(e) => setText(e.target.value)}
-            autoFocus
-          />
-          <div className="actions">
-            <button
-              type="button"
-              disabled={busy}
-              onClick={() => {
-                setError('')
-                setAdding(false)
-              }}
-            >
-              Cancel
-            </button>
-            <button className="primary" disabled={busy || !text.trim()}>
-              Save
-            </button>
-          </div>
-        </form>
-      )}
+        <button aria-pressed={tab === 'public'} onClick={() => show('public')}>
+          Everyone
+        </button>
+      </nav>
+      <button className="primary wide" onClick={() => setEditing('new')}>
+        Add prayer request
+      </button>
 
+      {error && (
+        <div className="actions">
+          <p role="alert">{error}</p>
+          <button onClick={reload}>Try again</button>
+        </div>
+      )}
       {!requests && !error && <p className="hint">Loading…</p>}
-      {requests?.length === 0 && !adding && (
-        <p className="hint">Nothing here yet. Add your first prayer request.</p>
+      {requests?.length === 0 && (
+        <p className="hint">
+          {tab === 'mine'
+            ? 'Nothing here yet. Add your first prayer request.'
+            : 'Nobody has shared a prayer request yet.'}
+        </p>
       )}
       <ul>
         {requests?.map((request) => (
-          <li key={request.id}>
-            <p>{request.text}</p>
-            <time dateTime={request.created_at}>
-              {new Date(request.created_at).toLocaleDateString()}
-            </time>
-          </li>
+          <RequestCard
+            key={request.id}
+            request={request}
+            onEdit={() => setEditing(request)}
+            onDeleted={reload}
+          />
         ))}
       </ul>
     </main>
