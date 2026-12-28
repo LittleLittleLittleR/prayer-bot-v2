@@ -1,121 +1,111 @@
-import { useState } from 'react'
-import heroImg from './assets/hero.png'
-import reactLogo from './assets/react.svg'
-import viteLogo from './assets/vite.svg'
+import { useEffect, useState } from 'react'
+import { listRequests } from './api'
+import type { PrayerRequest, Tab } from './api'
+import { RequestCard } from './RequestCard'
+import { RequestForm } from './RequestForm'
+import { telegram } from './telegram'
 import './App.css'
 
 function App() {
-  const [count, setCount] = useState(0)
+  const [tab, setTab] = useState<Tab>('mine')
+  /** Going up by one loads the list again. */
+  const [loadCount, setLoadCount] = useState(0)
+  /** null while the list is loading. */
+  const [requests, setRequests] = useState<PrayerRequest[] | null>(null)
+  const [error, setError] = useState('')
+  /** What the form is open for: a new request, an existing one, or null if closed. */
+  const [editing, setEditing] = useState<'new' | PrayerRequest | null>(null)
+
+  useEffect(() => telegram?.ready(), [])
+
+  useEffect(() => {
+    if (!telegram?.initData) return
+    let current = true // false once a newer load has started
+    listRequests(tab).then(
+      (loaded) => current && setRequests(loaded),
+      (e: Error) => current && setError(e.message),
+    )
+    return () => {
+      current = false
+    }
+  }, [tab, loadCount])
+
+  /** Loads the list again without closing an open form. */
+  function reload() {
+    setError('')
+    setLoadCount((count) => count + 1)
+  }
+
+  function show(nextTab: Tab) {
+    setTab(nextTab)
+    setRequests(null)
+    setEditing(null)
+    reload()
+  }
+
+  if (!telegram?.initData) {
+    return (
+      <main>
+        <h1>Prayer requests</h1>
+        <p className="hint">Please open this page from the prayer bot in Telegram.</p>
+      </main>
+    )
+  }
+
+  // The form takes over the page, so nothing else can close it and lose typed text.
+  if (editing) {
+    return (
+      <main>
+        <h1>{editing === 'new' ? 'New prayer request' : 'Edit prayer request'}</h1>
+        <RequestForm
+          request={editing === 'new' ? undefined : editing}
+          onSaved={() => show(editing === 'new' ? 'mine' : tab)}
+          onCancel={() => setEditing(null)}
+        />
+      </main>
+    )
+  }
 
   return (
-    <>
-      <section id="center">
-        <div className="hero">
-          <img src={heroImg} className="base" width="170" height="179" alt="" />
-          <img src={reactLogo} className="framework" alt="React logo" />
-          <img src={viteLogo} className="vite" alt="Vite logo" />
-        </div>
-        <div>
-          <h1>Get started</h1>
-          <p>
-            Edit <code>src/App.tsx</code> and save to test <code>HMR</code>
-          </p>
-        </div>
-        <button
-          type="button"
-          className="counter"
-          onClick={() => setCount((count) => count + 1)}
-        >
-          Count is {count}
+    <main>
+      <h1>Prayer requests</h1>
+      <nav>
+        <button aria-pressed={tab === 'mine'} onClick={() => show('mine')}>
+          Mine
         </button>
-      </section>
+        <button aria-pressed={tab === 'public'} onClick={() => show('public')}>
+          Everyone
+        </button>
+      </nav>
+      <button className="primary wide" onClick={() => setEditing('new')}>
+        Add prayer request
+      </button>
 
-      <div className="ticks"></div>
-
-      <section id="next-steps">
-        <div id="docs">
-          <svg className="icon" role="presentation" aria-hidden="true">
-            <use href="/icons.svg#documentation-icon"></use>
-          </svg>
-          <h2>Documentation</h2>
-          <p>Your questions, answered</p>
-          <ul>
-            <li>
-              <a href="https://vite.dev/" target="_blank">
-                <img className="logo" src={viteLogo} alt="" />
-                Explore Vite
-              </a>
-            </li>
-            <li>
-              <a href="https://react.dev/" target="_blank">
-                <img className="button-icon" src={reactLogo} alt="" />
-                Learn more
-              </a>
-            </li>
-          </ul>
+      {error && (
+        <div className="actions">
+          <p role="alert">{error}</p>
+          <button onClick={reload}>Try again</button>
         </div>
-        <div id="social">
-          <svg className="icon" role="presentation" aria-hidden="true">
-            <use href="/icons.svg#social-icon"></use>
-          </svg>
-          <h2>Connect with us</h2>
-          <p>Join the Vite community</p>
-          <ul>
-            <li>
-              <a href="https://github.com/vitejs/vite" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#github-icon"></use>
-                </svg>
-                GitHub
-              </a>
-            </li>
-            <li>
-              <a href="https://chat.vite.dev/" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#discord-icon"></use>
-                </svg>
-                Discord
-              </a>
-            </li>
-            <li>
-              <a href="https://x.com/vite_js" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#x-icon"></use>
-                </svg>
-                X.com
-              </a>
-            </li>
-            <li>
-              <a href="https://bsky.app/profile/vite.dev" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#bluesky-icon"></use>
-                </svg>
-                Bluesky
-              </a>
-            </li>
-          </ul>
-        </div>
-      </section>
-
-      <div className="ticks"></div>
-      <section id="spacer"></section>
-    </>
+      )}
+      {!requests && !error && <p className="hint">Loading…</p>}
+      {requests?.length === 0 && (
+        <p className="hint">
+          {tab === 'mine'
+            ? 'Nothing here yet. Add your first prayer request.'
+            : 'Nobody has shared a prayer request yet.'}
+        </p>
+      )}
+      <ul>
+        {requests?.map((request) => (
+          <RequestCard
+            key={request.id}
+            request={request}
+            onEdit={() => setEditing(request)}
+            onDeleted={reload}
+          />
+        ))}
+      </ul>
+    </main>
   )
 }
 

@@ -1,6 +1,116 @@
-from fastapi import FastAPI
-app = FastAPI()
+"""Prayer bot API, which also serves the built Mini App page."""
 
-@app.get("/")
-def main():
-    return {"message": "Hello World"}
+from pathlib import Path
+from typing import Annotated, Literal
+
+from fastapi import Depends, FastAPI, HTTPException
+from fastapi import Path as PathParam
+from fastapi.staticfiles import StaticFiles
+from pydantic import BaseModel, StringConstraints
+
+from database import open_db
+from telegram_auth import TelegramUser, current_user
+
+FRONTEND_DIST = Path(__file__).parents[2] / "frontend" / "prayer-bot" / "dist"
+MAX_SQLITE_INTEGER = 2**63 - 1
+MAX_PUBLIC_REQUESTS = 100
+
+# What a user may know about a request. It never includes the user id, and the name
+# is left out when the requester chose to hide it. The first "?" is the viewer's id.
+SELECT_REQUESTS = """
+SELECT id, text, created_at, visibility, anonymous, user_id = ? AS mine,
+       CASE WHEN anonymous THEN NULL ELSE user_name END AS name
+FROM requests
+"""
+
+app = FastAPI(title="Prayer bot")
+
+User = Annotated[TelegramUser, Depends(current_user)]
+RequestId = Annotated[int, PathParam(ge=1, le=MAX_SQLITE_INTEGER)]
+
+
+class PrayerRequestInput(BaseModel):
+    text: Annotated[
+        str, StringConstraints(strip_whitespace=True, min_length=1, max_length=1000)
+    ]
+    # No defaults, so an edit can never reveal a request or a name by leaving one out.
+    visibility: Literal["only_me", "public"]
+    anonymous: bool
+
+
+class PrayerRequest(BaseModel):
+    id: int
+    text: str
+    created_at: str
+    visibility: Literal["only_me", "public"]
+    anonymous: bool
+    mine: bool
+    name: str | None
+
+
+@app.get("/api/prayer-requests")
+def list_my_requests(user: User) -> list[PrayerRequest]:
+    """The signed-in user's own requests, newest first."""
+    with open_db() as db:
+        rows = db.execute(
+            SELECT_REQUESTS + "WHERE user_id = ? ORDER BY id DESC", (user.id, user.id)
+        ).fetchall()
+    return [PrayerRequest(**row) for row in rows]
+
+
+@app.get("/api/prayer-requests/public")
+def list_public_requests(user: User) -> list[PrayerRequest]:
+    """The newest requests that are visible to everyone using the bot."""
+    with open_db() as db:
+        rows = db.execute(
+            SELECT_REQUESTS + "WHERE visibility = 'public' ORDER BY id DESC LIMIT ?",
+            (user.id, MAX_PUBLIC_REQUESTS),
+        ).fetchall()
+    return [PrayerRequest(**row) for row in rows]
+
+
+@app.post("/api/prayer-requests", status_code=201)
+def add_request(new: PrayerRequestInput, user: User) -> PrayerRequest:
+    with open_db() as db:
+        added = db.execute(
+            "INSERT INTO requests (user_id, user_name, text, visibility, anonymous)"
+            " VALUES (?, ?, ?, ?, ?)",
+            (user.id, user.name, new.text, new.visibility, new.anonymous),
+        )
+        row = db.execute(
+            SELECT_REQUESTS + "WHERE id = ?", (user.id, added.lastrowid)
+        ).fetchone()
+    return PrayerRequest(**row)
+
+
+@app.put("/api/prayer-requests/{request_id}")
+def edit_request(
+    request_id: RequestId, new: PrayerRequestInput, user: User
+) -> PrayerRequest:
+    with open_db() as db:
+        edited = db.execute(
+            "UPDATE requests SET user_name = ?, text = ?, visibility = ?, anonymous = ?"
+            " WHERE id = ? AND user_id = ?",
+            (user.name, new.text, new.visibility, new.anonymous, request_id, user.id),
+        )
+        if edited.rowcount == 0:
+            raise HTTPException(404, "Prayer request not found.")
+        row = db.execute(
+            SELECT_REQUESTS + "WHERE id = ?", (user.id, request_id)
+        ).fetchone()
+    return PrayerRequest(**row)
+
+
+@app.delete("/api/prayer-requests/{request_id}", status_code=204)
+def delete_request(request_id: RequestId, user: User) -> None:
+    with open_db() as db:
+        deleted = db.execute(
+            "DELETE FROM requests WHERE id = ? AND user_id = ?", (request_id, user.id)
+        )
+        if deleted.rowcount == 0:
+            raise HTTPException(404, "Prayer request not found.")
+
+
+# Must come last, because it answers every path that no route above matches.
+if FRONTEND_DIST.is_dir():
+    app.mount("/", StaticFiles(directory=FRONTEND_DIST, html=True))
