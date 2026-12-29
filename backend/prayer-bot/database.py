@@ -7,6 +7,12 @@ from contextlib import contextmanager
 import psycopg
 from psycopg.rows import dict_row
 
+# Every table, for backups. A table that refers to another goes after it.
+TABLES = ["requests"]
+
+# This runs on the live database each time the server starts, so it must never remove
+# or empty anything. To change a table that exists, add an ALTER TABLE that is safe to
+# repeat, such as ADD COLUMN IF NOT EXISTS with a DEFAULT.
 CREATE_TABLES = """
 CREATE TABLE IF NOT EXISTS requests (
     id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,

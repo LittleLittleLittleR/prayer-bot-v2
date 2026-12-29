@@ -2,5 +2,13 @@
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "framework": "fastapi",
   "regions": ["sin1"],
-  "buildCommand": "cd ../../frontend/prayer-bot && npm ci && npm run build"
+  "buildCommand": "cd ../../frontend/prayer-bot && npm ci && npm run build",
+  "schedules": {
+    "nightly-backup": {
+      "schedule": "0 3 * * *",
+      "timezone": "Asia/Singapore",
+      "path": "/api/backup",
+      "requestMethod": "GET"
+    }
+  }
 }
