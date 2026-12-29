@@ -5,6 +5,7 @@ How to set up the prayer bot and develop it. To see what the app does, read the
 Postgres. The page is in [`frontend/prayer-bot`](../../frontend/prayer-bot).
 
 - [Put it online](#put-it-online)
+- [Backups](#backups)
 - [Run it on your computer](#run-it-on-your-computer)
 - [Work on it](#work-on-it)
 - [How the code is laid out](#how-the-code-is-laid-out)
@@ -31,7 +32,8 @@ It runs on the free plans of [Vercel](https://vercel.com) and
    `https://….vercel.app` address and a button name. Use the short address under
    **Domains** in Vercel. Longer ones can stay on an old deployment. A keyboard
    button won't work, because Telegram sends no user details with it.
-5. Open your bot's chat and tap the button beside the message box.
+5. Turn on [backups](#backups).
+6. Open your bot's chat and tap the button beside the message box.
 
 After that, every merge into `main` updates the bot. `vercel.json` holds the build
 settings. Vercel may also deploy other branches, but those copies won't open, because
@@ -45,6 +47,55 @@ If something is wrong:
 | The page doesn't open at all | `DATABASE_URL` is set for Production, and you redeployed after adding it |
 | "Something went wrong" | `TELEGRAM_BOT_TOKEN` is set for Production, and you redeployed after adding it |
 | "Your session has ended", even after reopening | The token belongs to the same bot that you opened |
+
+## Backups
+
+Updating or redeploying the app doesn't touch the saved requests, because they are in
+Neon and not in Vercel. Two things protect them from mistakes and lost databases:
+
+- **Neon** can take the database back to any moment in the last 6 hours, on its free
+  plan.
+- **A nightly backup** copies every table to a private Vercel Blob store, soon after 3 AM
+  Singapore time. The newest 30 copies are kept.
+
+Backups hold everyone's requests, including "Only me" ones, so keep them private. Never
+add one to this repository. A deleted request stays in older backups until they are
+replaced, after about 30 days.
+
+### Turn them on
+
+1. In the project's **Storage** tab, choose **Create Storage**, then **Blob**. Set the
+   access to **Private**, because this can't be changed later. Connect it to the project
+   for **Production** only.
+2. In the project's environment variables, add `CRON_SECRET` for **Production** only. Use
+   a random password of 32 letters and numbers, and don't share it. It stops other people
+   from starting backups.
+3. Redeploy.
+4. Under **Observability**, open **Schedules**, select `nightly-backup` and click **Run
+   Schedule**. A new file should appear in the store's `backups` folder.
+
+Vercel doesn't try again or tell you when a backup fails, so look at that page now and
+then. Vercel Schedules are still in beta.
+
+### Bring requests back
+
+If the mistake was in the last 6 hours, use **Backup & Restore** in Neon first. It loses
+the least. Otherwise, use a backup. Anything added or edited since that backup will be
+missing, and requests deleted since then will come back.
+
+1. Download a file from the `backups` folder in the Blob store.
+2. Create a new, empty Neon database, and put its address in `.env` as `DATABASE_URL`.
+   Don't connect it to the app yet.
+3. In this folder, run this with the name of your file:
+   ```
+   uv run --env-file .env restore.py backup.json
+   ```
+   It adds everything or nothing, and refuses a database that already has requests.
+   Check that the number it prints looks right.
+4. In Vercel, disconnect the old database, connect the new one for **Production** only,
+   and redeploy. Keep the old one until you have checked the app.
+5. Put your test database's address back in `.env`, so that local work can't touch the
+   live requests. Delete the downloaded file.
 
 ## Run it on your computer
 
@@ -85,8 +136,10 @@ copy of the app.
 - **Live reload:** run `uv run --env-file .env fastapi dev` here and `npm run dev` in
   the frontend folder, then open http://localhost:5173. That server passes `/api` calls
   on to this one.
-- **Before you merge:** run the tests here, and `npm run lint` and `npm run build` in the
-  frontend folder. Nothing runs them for you, and a merge into `main` updates the bot.
+- **Before you merge:** wait for the checks on the pull request to pass, because a merge
+  into `main` updates the bot. They run the tests here, and `npm run lint` and
+  `npm run build` in the frontend folder. See
+  [`test.yml`](../../.github/workflows/test.yml).
 
 ## How the code is laid out
 
@@ -95,14 +148,19 @@ copy of the app.
 | `main.py` | The API routes and the rules for valid input. It also serves the built page |
 | `telegram_auth.py` | Checks Telegram's signature and works out who the user is |
 | `database.py` | Creates the table and opens database connections |
+| `backup.py` | Saves a copy of every table |
+| `restore.py` | Puts a copy into an empty database |
 | `tests/test_prayer_requests.py` | Tests the API, including who can see and change what |
+| `tests/test_data_safety.py` | Tests backups, and that updates keep saved requests |
 | `dist/` | The built page. `npm run build` creates it, and Git ignores it |
 
 To add a feature, work in this order:
 
-1. **Data:** if it needs a new table, add it in `database.py`. `create_tables` runs each
-   time the server starts, but it never changes a table that already exists. A new
-   column on `requests` also needs an `ALTER TABLE … ADD COLUMN IF NOT EXISTS` there.
+1. **Data:** if it needs a new table, add it in `database.py`, and add its name to
+   `TABLES` there so that it is backed up. `create_tables` runs each time the server
+   starts, but it never changes a table that already exists. A new column on `requests`
+   also needs an `ALTER TABLE … ADD COLUMN IF NOT EXISTS` there, with a `DEFAULT`. Don't
+   remove or rename columns or tables that hold data. Run a backup before you merge.
 2. **API:** add a route in `main.py`, above the line that serves the page. Give it a
    `user: User` parameter so that only signed-in users can call it. In changes to a
    request, check `user_id` so that people can only change their own.

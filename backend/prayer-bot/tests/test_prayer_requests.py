@@ -7,33 +7,11 @@ import time
 from concurrent.futures import ThreadPoolExecutor
 from urllib.parse import urlencode
 
-import pgserver
 import pytest
-from fastapi.testclient import TestClient
 
-from database import open_db
-from main import app
+from conftest import TOKEN
 
-TOKEN = "123456:made-up-token-for-tests"
 URL = "/api/prayer-requests"
-
-
-@pytest.fixture(scope="session")
-def database_url(tmp_path_factory):
-    """Start a throwaway Postgres server, so tests never touch a real database."""
-    server = pgserver.get_server(tmp_path_factory.mktemp("postgres"))
-    yield server.get_uri()
-    server.cleanup()
-
-
-@pytest.fixture
-def client(database_url, monkeypatch):
-    monkeypatch.setenv("TELEGRAM_BOT_TOKEN", TOKEN)
-    monkeypatch.setenv("DATABASE_URL", database_url)
-    with TestClient(app) as test_client:
-        with open_db() as db:
-            db.execute("TRUNCATE requests")
-        yield test_client
 
 
 def sign(fields: dict, token: str = TOKEN) -> dict:

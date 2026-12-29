@@ -26,7 +26,8 @@ phone the app opens as a half-height panel. Telegram Desktop opens a separate wi
   it, then tap **Save**.
 - **Edit:** tap **Edit** under one of your requests. You can change the text and who
   sees it.
-- **Delete:** tap **Delete**, then **Yes, delete**. You can't undo this.
+- **Delete:** tap **Delete**, then **Yes, delete**. You can't undo this. Private backups
+  can still hold the request for about 30 days.
 
 You can only edit or delete your own requests. If the app says your session has ended,
 close it and open it again from the bot.

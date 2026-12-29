@@ -1,16 +1,20 @@
 """Prayer bot API, which also serves the built Mini App page."""
 
+import hmac
+import os
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from datetime import datetime
 from pathlib import Path
 from typing import Annotated, Literal
 
-from fastapi import Depends, FastAPI, HTTPException
+from fastapi import Depends, FastAPI, Header, HTTPException, Request
 from fastapi import Path as PathParam
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, StringConstraints
+from vercel.headers import set_headers
 
+from backup import save_backup
 from database import create_tables, open_db
 from telegram_auth import TelegramUser, current_user
 
@@ -125,6 +129,18 @@ def delete_request(request_id: RequestId, user: User) -> None:
         )
         if deleted.rowcount == 0:
             raise HTTPException(404, "Prayer request not found.")
+
+
+@app.get("/api/backup", include_in_schema=False)
+def run_backup(request: Request, authorization: Annotated[str, Header()] = "") -> None:
+    """Vercel calls this every night and sends CRON_SECRET, so that nobody else can."""
+    secret = os.environ.get("CRON_SECRET", "")
+    expected = f"Bearer {secret}"
+    if not secret or not hmac.compare_digest(authorization.encode(), expected.encode()):
+        raise HTTPException(401, "Only the backup schedule can do this.")
+    # Vercel sends the key to the backup store in a header, and this lets it be found.
+    set_headers(request.headers)
+    save_backup()
 
 
 # Must come last, because it answers every path that no route above matches.
