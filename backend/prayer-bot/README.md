@@ -147,10 +147,12 @@ copy of the app.
 | --- | --- |
 | `main.py` | The API routes and the rules for valid input. It also serves the built page |
 | `telegram_auth.py` | Checks Telegram's signature and works out who the user is |
-| `database.py` | Creates the table and opens database connections |
+| `telegram_notify.py` | Sends the message that tells someone their request was prayed for |
+| `database.py` | Creates the tables and opens database connections |
 | `backup.py` | Saves a copy of every table |
 | `restore.py` | Puts a copy into an empty database |
 | `tests/test_prayer_requests.py` | Tests the API, including who can see and change what |
+| `tests/test_prayers.py` | Tests "I prayed" and its message, with a fake Telegram server |
 | `tests/test_data_safety.py` | Tests backups, and that updates keep saved requests |
 | `dist/` | The built page. `npm run build` creates it, and Git ignores it |
 
@@ -158,7 +160,7 @@ To add a feature, work in this order:
 
 1. **Data:** if it needs a new table, add it in `database.py`, and add its name to
    `TABLES` there so that it is backed up. `create_tables` runs each time the server
-   starts, but it never changes a table that already exists. A new column on `requests`
+   starts, but `CREATE TABLE IF NOT EXISTS` skips a table that already exists. A new column on `requests`
    also needs an `ALTER TABLE … ADD COLUMN IF NOT EXISTS` there, with a `DEFAULT`. Don't
    remove or rename columns or tables that hold data. Run a backup before you merge.
 2. **API:** add a route in `main.py`, above the line that serves the page. Give it a
@@ -176,9 +178,10 @@ To add a feature, work in this order:
 | `GET /api/prayer-requests/public` | Lists the 100 newest shared requests |
 | `POST /api/prayer-requests` | Adds a request |
 | `PUT /api/prayer-requests/{id}` | Replaces one of the user's own requests |
-| `DELETE /api/prayer-requests/{id}` | Deletes one of the user's own requests |
+| `DELETE /api/prayer-requests/{id}` | Deletes one of the user's own requests, and its prayers |
+| `POST /api/prayer-requests/{id}/prayers` | Records that the user prayed for someone's shared request |
 
-`POST` and `PUT` need all three fields:
+Adding and replacing a request need all three fields:
 
 ```json
 { "text": "For my exams", "visibility": "public", "anonymous": true }
@@ -188,10 +191,13 @@ To add a feature, work in this order:
 needs the header `Authorization: tma <initData>`, where `initData` is the signed text
 that Telegram gives the page.
 
+`description` is optional, up to 3,000 characters. If a `PUT` leaves it out, the saved one
+stays.
+
 | Error | Meaning |
 | --- | --- |
 | 401 | The sign-in is missing, wrong or too old |
-| 404 | The request doesn't exist, or belongs to someone else |
+| 404 | The request doesn't exist, or the user may not do this to it |
 | 422 | The input is not valid |
 | 503 | The server has no `TELEGRAM_BOT_TOKEN` |
 
@@ -200,7 +206,7 @@ can't try them out there, because it has no Telegram sign-in.
 
 ## Database
 
-There is one table, `requests`:
+`requests` holds the prayer requests:
 
 | Column | What it holds |
 | --- | --- |
@@ -208,9 +214,24 @@ There is one table, `requests`:
 | `user_id` | The requester's Telegram user ID. The API never sends it to anyone |
 | `user_name` | Their Telegram first name when they last saved the request |
 | `text` | The request |
+| `description` | Longer details, shown when the request is opened. Empty if there are none |
 | `visibility` | `only_me` or `public` |
 | `anonymous` | Whether to hide the name from other users. The name is still stored |
 | `created_at` | When the request was added. Editing doesn't change it |
+
+`prayers` has one row for each person who prayed for a request. Deleting the request
+deletes them too:
+
+| Column | What it holds |
+| --- | --- |
+| `request_id` | The request |
+| `user_id` | The Telegram user ID of the person who prayed. The API never sends it to anyone |
+| `notified_at` | When the bot told the requester about this prayer, or empty if it hasn't yet. At most once an hour for each request, it counts all the empty ones in one message |
+| `created_at` | When they tapped "I prayed" |
+
+The prayer is saved before the message is sent, so it counts even if Telegram refuses the
+message, for example because the requester blocked the bot. Messages are not
+retried, and the next one doesn't count those prayers again.
 
 ## How sign-in works
 

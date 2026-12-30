@@ -11,9 +11,9 @@ to yourself.
 **Status:** early version. No public bot has been announced yet, but you can
 [set up your own](backend/prayer-bot/README.md#put-it-online).
 
-| Your requests | Adding one | Everyone's requests |
-| --- | --- | --- |
-| ![The Mine tab, listing two of the user's own requests with Edit and Delete buttons](docs/images/mine.png) | ![The form for a new request, with Everyone using the bot and Hide my name chosen](docs/images/add.png) | ![The Everyone tab, listing requests from three people, one of them shown as Anonymous](docs/images/everyone.png) |
+| Your requests | Adding one | Everyone's requests | Praying for one |
+| --- | --- | --- | --- |
+| ![The Mine tab, listing two of the user's own requests with Edit and Delete buttons, one of them prayed for by 3 people](docs/images/mine.png) | ![The form for a new request, with Everyone using the bot and Hide my name chosen](docs/images/add.png) | ![The Everyone tab, listing requests from three people, one of them shown as Anonymous, with Pray for this buttons](docs/images/everyone.png) | ![One request in large text with its details, above the I prayed button](docs/images/pray.png) |
 
 The names and requests in these pictures are made up.
 
@@ -22,12 +22,23 @@ The names and requests in these pictures are made up.
 Open the bot's chat in Telegram and tap the menu button beside the message box. On a
 phone the app opens as a half-height panel. Telegram Desktop opens a separate window.
 
-- **Add:** tap **Add prayer request**, write up to 1,000 characters, choose who can see
+- **Add:** tap **Add prayer request**, write up to 1,000 characters, add
+  more details if you like, choose who can see
   it, then tap **Save**.
-- **Edit:** tap **Edit** under one of your requests. You can change the text and who
-  sees it.
+- **Edit:** tap **Edit** under one of your requests. You can change the text, the
+  details and who sees it.
 - **Delete:** tap **Delete**, then **Yes, delete**. You can't undo this. Private backups
   can still hold the request for about 30 days.
+- **Pray:** in the **Everyone** tab, tap **Pray for this** under someone's request. It opens
+  on a screen of its own, with any details they added. When you have prayed, tap
+  **I prayed**. You can do this once for each request, and can't undo it.
+- **Read more:** this appears under requests that have more details.
+
+When people pray for your request, the bot sends you a message such as "3 more people
+prayed for you!", counting those since its last message. It sends at most one an hour for
+each request. Prayers after that are counted in the next message, once someone else
+prays. The total is always shown under your request. Neither says who prayed.
+If Telegram asks whether the bot may message you, allow it, or no messages will arrive.
 
 You can only edit or delete your own requests. If the app says your session has ended,
 close it and open it again from the bot.
@@ -37,16 +48,16 @@ close it and open it again from the bot.
 | Your choice | What other users see |
 | --- | --- |
 | **Only me** (already chosen for a new request) | Nothing |
-| **Everyone using the bot** | Your request, its date and your Telegram first name |
-| **Everyone using the bot**, with **Hide my name** | Your request and its date, from "Anonymous" |
+| **Everyone using the bot** | Your request, any details, its date and your Telegram first name |
+| **Everyone using the bot**, with **Hide my name** | Your request, any details and its date, from "Anonymous" |
 
 The **Mine** tab shows all your own requests. The **Everyone** tab shows the 100 newest
 shared requests, including yours. "Everyone" means anyone who opens the bot, not only
 people you know.
 
 **Whoever runs the bot can still read everything in its database.** That includes "Only
-me" requests, and the names and Telegram user IDs behind "Anonymous" ones. Don't write
-anything you would not want them to read.
+me" requests, the names and Telegram user IDs behind "Anonymous" ones, and the user IDs of
+people who prayed. Don't write anything you would not want them to read.
 
 ## How it works
 
@@ -80,7 +91,6 @@ signature proves who the user is, so there are no passwords.
 
 In no promised order:
 
-- Send a prayer for a request, and notify the person who asked.
 - Follow a request and get status updates.
 - Get a daily reminder to pray.
 - Make groups inside the bot.

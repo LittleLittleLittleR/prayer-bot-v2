@@ -2,8 +2,10 @@ import { useState } from 'react'
 import type { FormEvent } from 'react'
 import { saveRequest } from './api'
 import type { PrayerRequest } from './api'
+import { askToNotify } from './telegram'
 
 const MAX_LENGTH = 1000
+const MAX_DESCRIPTION_LENGTH = 3000
 
 type Props = {
   /** The request to edit. Leave it out to add a new one. */
@@ -15,6 +17,7 @@ type Props = {
 /** Form for adding or editing a prayer request. */
 export function RequestForm({ request, onSaved, onCancel }: Props) {
   const [text, setText] = useState(request?.text ?? '')
+  const [description, setDescription] = useState(request?.description ?? '')
   const [isPublic, setIsPublic] = useState(request?.visibility === 'public')
   const [anonymous, setAnonymous] = useState(request?.anonymous ?? false)
   const [busy, setBusy] = useState(false)
@@ -26,7 +29,8 @@ export function RequestForm({ request, onSaved, onCancel }: Props) {
     setError('')
     try {
       const visibility = isPublic ? 'public' : 'only_me'
-      await saveRequest({ text, visibility, anonymous }, request?.id)
+      await saveRequest({ text, description, visibility, anonymous }, request?.id)
+      if (isPublic) askToNotify()
       onSaved()
     } catch (e) {
       setError((e as Error).message)
@@ -45,6 +49,15 @@ export function RequestForm({ request, onSaved, onCancel }: Props) {
         value={text}
         onChange={(e) => setText(e.target.value)}
         autoFocus
+      />
+      <label htmlFor="description">More details (optional)</label>
+      <textarea
+        id="description"
+        rows={3}
+        maxLength={MAX_DESCRIPTION_LENGTH}
+        disabled={busy}
+        value={description}
+        onChange={(e) => setDescription(e.target.value)}
       />
       <fieldset disabled={busy}>
         <legend>Who can see this?</legend>

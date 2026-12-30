@@ -64,13 +64,22 @@ def all_requests() -> list[dict]:
         return db.execute("SELECT * FROM requests ORDER BY id").fetchall()
 
 
+def all_prayers() -> list[dict]:
+    with open_db() as db:
+        return db.execute("SELECT * FROM prayers ORDER BY user_id").fetchall()
+
+
 def test_backup_can_be_restored(client, store, empty_database_url, monkeypatch):
     with open_db() as db:
         db.execute(ADD_REQUEST, (2**40, 'Emoji 🙏, "quotes",\nnew line and \\ slash'))
         db.execute(ADD_REQUEST, (2, "Deleted"))
         db.execute(ADD_REQUEST, (2, "Last"))
         db.execute("DELETE FROM requests WHERE text = 'Deleted'")
-    before = all_requests()
+        db.execute(
+            "INSERT INTO prayers (request_id, user_id, notified_at)"
+            " SELECT max(id), 5, now() FROM requests"
+        )
+    before, prayers_before = all_requests(), all_prayers()
     assert run_backup(client).status_code == 200
     [saved] = store.files.values()
 
@@ -78,9 +87,27 @@ def test_backup_can_be_restored(client, store, empty_database_url, monkeypatch):
     restore(json.loads(saved))
 
     assert all_requests() == before
+    assert all_prayers() == prayers_before != []
     with open_db() as db:
         db.execute(ADD_REQUEST, (3, "New"))
     assert all_requests()[-1]["id"] == before[-1]["id"] + 1
+
+
+def test_backup_from_before_prayers_can_be_restored(
+    client, store, empty_database_url, monkeypatch
+):
+    with open_db() as db:
+        db.execute(ADD_REQUEST, (1, "Old"))
+    run_backup(client)
+    [saved] = map(json.loads, store.files.values())
+    del saved["prayers"]
+
+    monkeypatch.setenv("DATABASE_URL", empty_database_url)
+    del saved["requests"][0]["description"]
+    restore(saved)
+
+    assert [row["text"] for row in all_requests()] == ["Old"]
+    assert all_prayers() == []
 
 
 def test_restore_refuses_a_database_with_data(client):
@@ -132,3 +159,4 @@ def test_update_keeps_existing_requests(empty_database_url, monkeypatch):
 
     [after] = all_requests()
     assert after.items() >= before.items()
+    assert after["description"] == ""

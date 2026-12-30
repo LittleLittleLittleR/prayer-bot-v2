@@ -25,7 +25,7 @@ def client(database_url, monkeypatch):
     monkeypatch.setenv("DATABASE_URL", database_url)
     with TestClient(app) as test_client:
         with open_db() as db:
-            db.execute("TRUNCATE requests")
+            db.execute("TRUNCATE requests CASCADE")
         yield test_client
 
 
