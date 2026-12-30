@@ -81,7 +81,8 @@ then. Vercel Schedules are still in beta.
 
 If the mistake was in the last 6 hours, use **Backup & Restore** in Neon first. It loses
 the least. Otherwise, use a backup. Anything added or edited since that backup will be
-missing, and requests deleted since then will come back.
+missing, and requests deleted since then will come back. So will people who were removed
+from groups.
 
 1. Download a file from the `backups` folder in the Blob store.
 2. Create a new, empty Neon database, and put its address in `.env` as `DATABASE_URL`.
@@ -90,7 +91,8 @@ missing, and requests deleted since then will come back.
    ```
    uv run --env-file .env restore.py backup.json
    ```
-   It adds everything or nothing, and refuses a database that already has requests.
+   It adds everything or nothing, and refuses a database that already holds anything, so don't open
+   the app with it first.
    Check that the number it prints looks right.
 4. In Vercel, disconnect the old database, connect the new one for **Production** only,
    and redeploy. Keep the old one until you have checked the app.
@@ -146,6 +148,7 @@ copy of the app.
 | File | What it does |
 | --- | --- |
 | `main.py` | The API routes and the rules for valid input. It also serves the built page |
+| `groups.py` | The routes and rules for groups |
 | `telegram_auth.py` | Checks Telegram's signature and works out who the user is |
 | `telegram_notify.py` | Sends the message that tells someone their request was prayed for |
 | `database.py` | Creates the tables and opens database connections |
@@ -153,6 +156,7 @@ copy of the app.
 | `restore.py` | Puts a copy into an empty database |
 | `tests/test_prayer_requests.py` | Tests the API, including who can see and change what |
 | `tests/test_prayers.py` | Tests "I prayed" and its message, with a fake Telegram server |
+| `tests/test_groups.py` | Tests who can change a group and see its requests |
 | `tests/test_data_safety.py` | Tests backups, and that updates keep saved requests |
 | `dist/` | The built page. `npm run build` creates it, and Git ignores it |
 
@@ -180,14 +184,25 @@ To add a feature, work in this order:
 | `PUT /api/prayer-requests/{id}` | Replaces one of the user's own requests |
 | `DELETE /api/prayer-requests/{id}` | Deletes one of the user's own requests, and its prayers |
 | `POST /api/prayer-requests/{id}/prayers` | Records that the user prayed for someone's shared request |
+| `GET /api/groups` | Lists the groups the user is in |
+| `POST /api/groups` | Creates a group from a `name` of 1 to 50 characters |
+| `GET /api/groups/{id}` | Shows a group and its members |
+| `GET /api/groups/{id}/prayer-requests` | Lists the 100 newest requests shared with the group |
+| `POST /api/groups/{id}/members` | Adds the person with this `username` |
+| `PATCH /api/groups/{id}/members/{member_id}` | Sets `can_manage`, which lets a member add and remove people. Owner only |
+| `DELETE /api/groups/{id}/members/{member_id}` | Removes someone else |
+| `DELETE /api/groups/{id}/members/me` | Leaves a group |
+| `PUT /api/groups/{id}/owner` | Makes the member with this `member_id` the owner. Owner only |
 
-Adding and replacing a request need all three fields:
+Adding and replacing a request need these fields:
 
 ```json
 { "text": "For my exams", "visibility": "public", "anonymous": true }
 ```
 
-`text` is 1 to 1,000 characters, and `visibility` is `only_me` or `public`. Every call
+`text` is 1 to 1,000 characters, and `visibility` is `only_me`, `groups` or
+`public`. With `groups`, also send `group_ids`, a list of at least one group that the user
+is in. Every call
 needs the header `Authorization: tma <initData>`, where `initData` is the signed text
 that Telegram gives the page.
 
@@ -197,7 +212,9 @@ stays.
 | Error | Meaning |
 | --- | --- |
 | 401 | The sign-in is missing, wrong or too old |
-| 404 | The request doesn't exist, or the user may not do this to it |
+| 403 | The user is in this group, but may not make this change |
+| 404 | The request, group or person doesn't exist, or the user may not do this to it |
+| 409 | The user tried to remove themselves instead of leaving |
 | 422 | The input is not valid |
 | 503 | The server has no `TELEGRAM_BOT_TOKEN` |
 
@@ -215,7 +232,7 @@ can't try them out there, because it has no Telegram sign-in.
 | `user_name` | Their Telegram first name when they last saved the request |
 | `text` | The request |
 | `description` | Longer details, shown when the request is opened. Empty if there are none |
-| `visibility` | `only_me` or `public` |
+| `visibility` | `only_me`, `groups` or `public` |
 | `anonymous` | Whether to hide the name from other users. The name is still stored |
 | `created_at` | When the request was added. Editing doesn't change it |
 
@@ -232,6 +249,20 @@ deletes them too:
 The prayer is saved before the message is sent, so it counts even if Telegram refuses the
 message, for example because the requester blocked the bot. Messages are not
 retried, and the next one doesn't count those prayers again.
+
+Four tables make the groups work:
+
+| Table | What it holds |
+| --- | --- |
+| `users` | The Telegram user ID, first name and username of everyone who has opened the app, and when they last did, so that they can be added to a group |
+| `prayer_groups` | Each group's name and the owner's Telegram user ID |
+| `group_members` | Who is in each group, including its owner, with their first name when they were added, and whether the owner lets them add and remove people |
+| `request_groups` | Which groups each request is shared with |
+
+The owner can always add and remove people. When the owner leaves, the member with the
+lowest `id` becomes the owner, and a group with nobody left is deleted. When someone goes,
+their requests are no longer shared with it. A
+`groups` request that has no groups left is visible only to the person who wrote it.
 
 ## How sign-in works
 

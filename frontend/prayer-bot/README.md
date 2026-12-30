@@ -12,6 +12,9 @@ TypeScript and Vite. The [main README](../../README.md) shows what it looks like
 | `src/RequestCard.tsx` | One request, with its Edit and Delete buttons, or "Pray for this" on other people's |
 | `src/PrayerScreen.tsx` | One request opened on its own screen, with the "I prayed" button |
 | `src/RequestForm.tsx` | The form for adding or editing a request |
+| `src/GroupList.tsx` | The list of groups, and the form to create one |
+| `src/GroupMembers.tsx` | One group's members, adding and removing them, and leaving |
+| `src/useIsOpen.ts` | Stops a late answer from moving the user to another view |
 | `src/api.ts` | All calls to the backend, their types and their error messages |
 | `src/telegram.ts` | The parts of Telegram's script that the page uses |
 | `src/index.css` | Colours, taken from the user's Telegram theme |

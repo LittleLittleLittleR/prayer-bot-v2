@@ -37,7 +37,8 @@ ul {
   overflow-wrap: anywhere;
 }
 
-textarea {
+textarea,
+.card input:not([type]) {
   box-sizing: border-box;
   width: 100%;
   margin: 8px 0;
@@ -48,6 +49,51 @@ textarea {
   color: var(--text);
   font: inherit;
   resize: vertical;
+}
+
+/* A group's button in the list of groups. */
+.group,
+.row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.group {
+  width: 100%;
+  text-align: left;
+}
+
+.group span,
+.row span,
+h1 {
+  overflow-wrap: anywhere;
+}
+
+.group .hint {
+  flex-shrink: 0;
+}
+
+.row {
+  min-height: 44px;
+}
+
+.row input {
+  min-width: 0;
+}
+
+summary {
+  cursor: pointer;
+}
+
+.choices {
+  padding-left: 26px;
+}
+
+.choices button {
+  display: block;
+  text-align: left;
 }
 
 .actions {
@@ -106,6 +152,10 @@ button.primary {
   background: var(--accent);
   color: var(--accent-text);
   font-weight: 600;
+}
+
+button.outlined {
+  border: 1px solid var(--accent);
 }
 
 button.link {

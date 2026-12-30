@@ -64,9 +64,13 @@ def all_requests() -> list[dict]:
         return db.execute("SELECT * FROM requests ORDER BY id").fetchall()
 
 
-def all_prayers() -> list[dict]:
+def everything() -> dict[str, list[dict]]:
+    """Every row of every table, in a fixed order."""
     with open_db() as db:
-        return db.execute("SELECT * FROM prayers ORDER BY user_id").fetchall()
+        return {
+            table: db.execute(f"SELECT * FROM {table} ORDER BY 1, 2").fetchall()
+            for table in TABLES
+        }
 
 
 def test_backup_can_be_restored(client, store, empty_database_url, monkeypatch):
@@ -79,35 +83,47 @@ def test_backup_can_be_restored(client, store, empty_database_url, monkeypatch):
             "INSERT INTO prayers (request_id, user_id, notified_at)"
             " SELECT max(id), 5, now() FROM requests"
         )
-    before, prayers_before = all_requests(), all_prayers()
+        db.execute(
+            "INSERT INTO prayer_groups (name, owner_id) VALUES ('Youth', 2)"
+        )
+        db.execute("INSERT INTO users VALUES (2, 'Ana', 'ana', 1)")
+        db.execute(
+            "INSERT INTO group_members (group_id, user_id, user_name, can_manage)"
+            " SELECT id, 2, 'Ana', true FROM prayer_groups"
+        )
+        db.execute(
+            "INSERT INTO request_groups SELECT max(r.id), max(g.id)"
+            " FROM requests AS r, prayer_groups AS g"
+        )
+    before = everything()
+    assert all(before.values())
     assert run_backup(client).status_code == 200
     [saved] = store.files.values()
 
     monkeypatch.setenv("DATABASE_URL", empty_database_url)
     restore(json.loads(saved))
 
-    assert all_requests() == before
-    assert all_prayers() == prayers_before != []
+    assert everything() == before
     with open_db() as db:
         db.execute(ADD_REQUEST, (3, "New"))
-    assert all_requests()[-1]["id"] == before[-1]["id"] + 1
+    assert all_requests()[-1]["id"] == before["requests"][-1]["id"] + 1
 
 
-def test_backup_from_before_prayers_can_be_restored(
+def test_first_backups_can_be_restored(
     client, store, empty_database_url, monkeypatch
 ):
     with open_db() as db:
         db.execute(ADD_REQUEST, (1, "Old"))
     run_backup(client)
     [saved] = map(json.loads, store.files.values())
-    del saved["prayers"]
+    saved = {"requests": saved["requests"]}  # the only table at first
 
     monkeypatch.setenv("DATABASE_URL", empty_database_url)
     del saved["requests"][0]["description"]
     restore(saved)
 
     assert [row["text"] for row in all_requests()] == ["Old"]
-    assert all_prayers() == []
+    assert everything()["prayers"] == []
 
 
 def test_restore_refuses_a_database_with_data(client):
