@@ -17,16 +17,22 @@ from vercel.headers import set_headers
 from backup import save_backup
 from database import create_tables, open_db
 from telegram_auth import TelegramUser, current_user
+from telegram_notify import notify_requester
 
 FRONTEND_DIST = Path(__file__).parent / "dist"
 MAX_DATABASE_INTEGER = 2**63 - 1
 MAX_PUBLIC_REQUESTS = 100
 
 # What a user may know about a request. It never includes the user id, and the name
-# is left out when the requester chose to hide it. The first "%s" is the viewer's id.
+# is left out when the requester chose to hide it. Only the requester gets the count.
 SELECT_REQUESTS = """
-SELECT id, text, created_at, visibility, anonymous, user_id = %s AS mine,
-       CASE WHEN anonymous THEN NULL ELSE user_name END AS name
+SELECT id, text, description, created_at, visibility, anonymous, user_id = %(viewer)s AS mine,
+       CASE WHEN anonymous THEN NULL ELSE user_name END AS name,
+       EXISTS (SELECT FROM prayers
+               WHERE request_id = requests.id AND user_id = %(viewer)s) AS prayed,
+       CASE WHEN user_id = %(viewer)s THEN
+           (SELECT count(*) FROM prayers WHERE request_id = requests.id)
+       END AS prayer_count
 FROM requests
 """
 
@@ -52,6 +58,16 @@ class PrayerRequestInput(BaseModel):
             strip_whitespace=True, min_length=1, max_length=1000, pattern=r"^[^\x00]*$"
         ),
     ]
+    # None, or left out, keeps the description that is already saved.
+    description: (
+        Annotated[
+            str,
+            StringConstraints(
+                strip_whitespace=True, max_length=3000, pattern=r"^[^\x00]*$"
+            ),
+        ]
+        | None
+    ) = None
     # No defaults, so an edit can never reveal a request or a name by leaving one out.
     visibility: Literal["only_me", "public"]
     anonymous: bool
@@ -60,11 +76,14 @@ class PrayerRequestInput(BaseModel):
 class PrayerRequest(BaseModel):
     id: int
     text: str
+    description: str
     created_at: datetime
     visibility: Literal["only_me", "public"]
     anonymous: bool
     mine: bool
     name: str | None
+    prayed: bool
+    prayer_count: int | None
 
 
 @app.get("/api/prayer-requests")
@@ -72,7 +91,7 @@ def list_my_requests(user: User) -> list[PrayerRequest]:
     """The signed-in user's own requests, newest first."""
     with open_db() as db:
         rows = db.execute(
-            SELECT_REQUESTS + "WHERE user_id = %s ORDER BY id DESC", (user.id, user.id)
+            SELECT_REQUESTS + "WHERE user_id = %(viewer)s ORDER BY id DESC", {"viewer": user.id}
         ).fetchall()
     return [PrayerRequest(**row) for row in rows]
 
@@ -82,8 +101,8 @@ def list_public_requests(user: User) -> list[PrayerRequest]:
     """The newest requests that are visible to everyone using the bot."""
     with open_db() as db:
         rows = db.execute(
-            SELECT_REQUESTS + "WHERE visibility = 'public' ORDER BY id DESC LIMIT %s",
-            (user.id, MAX_PUBLIC_REQUESTS),
+            SELECT_REQUESTS + "WHERE visibility = 'public' ORDER BY id DESC LIMIT %(limit)s",
+            {"viewer": user.id, "limit": MAX_PUBLIC_REQUESTS},
         ).fetchall()
     return [PrayerRequest(**row) for row in rows]
 
@@ -92,12 +111,19 @@ def list_public_requests(user: User) -> list[PrayerRequest]:
 def add_request(new: PrayerRequestInput, user: User) -> PrayerRequest:
     with open_db() as db:
         added = db.execute(
-            "INSERT INTO requests (user_id, user_name, text, visibility, anonymous)"
-            " VALUES (%s, %s, %s, %s, %s) RETURNING id",
-            (user.id, user.name, new.text, new.visibility, new.anonymous),
+            "INSERT INTO requests (user_id, user_name, text, description, visibility,"
+            " anonymous) VALUES (%s, %s, %s, %s, %s, %s) RETURNING id",
+            (
+                user.id,
+                user.name,
+                new.text,
+                new.description or "",
+                new.visibility,
+                new.anonymous,
+            ),
         ).fetchone()
         row = db.execute(
-            SELECT_REQUESTS + "WHERE id = %s", (user.id, added["id"])
+            SELECT_REQUESTS + "WHERE id = %(id)s", {"viewer": user.id, "id": added["id"]}
         ).fetchone()
     return PrayerRequest(**row)
 
@@ -108,14 +134,23 @@ def edit_request(
 ) -> PrayerRequest:
     with open_db() as db:
         edited = db.execute(
-            "UPDATE requests SET user_name = %s, text = %s, visibility = %s,"
+            "UPDATE requests SET user_name = %s, text = %s,"
+            " description = coalesce(%s, description), visibility = %s,"
             " anonymous = %s WHERE id = %s AND user_id = %s",
-            (user.name, new.text, new.visibility, new.anonymous, request_id, user.id),
+            (
+                user.name,
+                new.text,
+                new.description,
+                new.visibility,
+                new.anonymous,
+                request_id,
+                user.id,
+            ),
         )
         if edited.rowcount == 0:
             raise HTTPException(404, "Prayer request not found.")
         row = db.execute(
-            SELECT_REQUESTS + "WHERE id = %s", (user.id, request_id)
+            SELECT_REQUESTS + "WHERE id = %(id)s", {"viewer": user.id, "id": request_id}
         ).fetchone()
     return PrayerRequest(**row)
 
@@ -129,6 +164,43 @@ def delete_request(request_id: RequestId, user: User) -> None:
         )
         if deleted.rowcount == 0:
             raise HTTPException(404, "Prayer request not found.")
+
+
+@app.post("/api/prayer-requests/{request_id}/prayers", status_code=204)
+def pray(request_id: RequestId, user: User) -> None:
+    """Record that the user prayed, and tell the requester at most once an hour."""
+    with open_db() as db:
+        # The lock makes prayers for one request take turns, so that two at once
+        # can't both send a message.
+        request = db.execute(
+            "SELECT user_id FROM requests"
+            " WHERE id = %s AND visibility = 'public' AND user_id <> %s FOR UPDATE",
+            (request_id, user.id),
+        ).fetchone()
+        if request is None:
+            raise HTTPException(404, "Prayer request not found.")
+        added = db.execute(
+            "INSERT INTO prayers (request_id, user_id) VALUES (%s, %s)"
+            " ON CONFLICT DO NOTHING",
+            (request_id, user.id),
+        )
+        if added.rowcount == 0:
+            return
+        told = db.execute(
+            "SELECT count(notified_at) > 0 AS before,"
+            " coalesce(max(notified_at) > now() - interval '1 hour', false) AS recently"
+            " FROM prayers WHERE request_id = %s",
+            (request_id,),
+        ).fetchone()
+        if told["recently"]:
+            return  # The next message will count this prayer too.
+        new_prayers = db.execute(
+            "UPDATE prayers SET notified_at = now()"
+            " WHERE request_id = %s AND notified_at IS NULL",
+            (request_id,),
+        ).rowcount
+    # Outside the block, so the prayer is saved even if Telegram is slow or fails.
+    notify_requester(request["user_id"], new_prayers, told["before"])
 
 
 @app.get("/api/backup", include_in_schema=False)

@@ -3,6 +3,8 @@ import { telegram } from './telegram'
 /** What the user fills in. */
 export type RequestInput = {
   text: string
+  /** Longer details, shown when the request is opened. May be empty. */
+  description: string
   visibility: 'only_me' | 'public'
   anonymous: boolean
 }
@@ -13,6 +15,10 @@ export type PrayerRequest = RequestInput & {
   mine: boolean
   /** The requester's name, or null if they chose to hide it. */
   name: string | null
+  /** Whether the user has prayed for it. */
+  prayed: boolean
+  /** How many people prayed, or null on other people's requests. */
+  prayer_count: number | null
 }
 
 export type Tab = 'mine' | 'public'
@@ -54,4 +60,8 @@ export async function saveRequest(input: RequestInput, id?: number): Promise<voi
 
 export async function deleteRequest(id: number): Promise<void> {
   await call(`/${id}`, 'DELETE')
+}
+
+export async function sendPrayer(id: number): Promise<void> {
+  await call(`/${id}/prayers`, 'POST')
 }

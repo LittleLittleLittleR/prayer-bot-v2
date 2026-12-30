@@ -9,7 +9,8 @@ TypeScript and Vite. The [main README](../../README.md) shows what it looks like
 | --- | --- |
 | `index.html` | Loads Telegram's script, then the app |
 | `src/App.tsx` | The whole screen: the tabs, the list, and when the form is open |
-| `src/RequestCard.tsx` | One request, with its Edit and Delete buttons |
+| `src/RequestCard.tsx` | One request, with its Edit and Delete buttons, or "Pray for this" on other people's |
+| `src/PrayerScreen.tsx` | One request opened on its own screen, with the "I prayed" button |
 | `src/RequestForm.tsx` | The form for adding or editing a request |
 | `src/api.ts` | All calls to the backend, their types and their error messages |
 | `src/telegram.ts` | The parts of Telegram's script that the page uses |

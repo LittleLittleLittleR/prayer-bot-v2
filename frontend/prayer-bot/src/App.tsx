@@ -36,6 +36,13 @@ function App() {
     setLoadCount((count) => count + 1)
   }
 
+  /** Kept in the list, so it is still there after the form was open. */
+  function markPrayed(id: number) {
+    setRequests(
+      (list) => list?.map((r) => (r.id === id ? { ...r, prayed: true } : r)) ?? null,
+    )
+  }
+
   function show(nextTab: Tab) {
     setTab(nextTab)
     setRequests(null)
@@ -102,6 +109,7 @@ function App() {
             request={request}
             onEdit={() => setEditing(request)}
             onDeleted={reload}
+            onPrayed={() => markPrayed(request.id)}
           />
         ))}
       </ul>

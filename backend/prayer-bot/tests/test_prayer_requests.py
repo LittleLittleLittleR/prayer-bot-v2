@@ -86,6 +86,28 @@ def test_hidden_name_is_never_sent(client):
     assert "User 1" not in response.text
 
 
+def test_description(client):
+    new = body("Surgery", "public") | {"description": "  On Friday.\n\nFor the doctors.  "}
+    added = client.post(URL, json=new, headers=login()).json()
+    assert added["description"] == "On Friday.\n\nFor the doctors."
+    [seen] = client.get(f"{URL}/public", headers=login(2)).json()
+    assert seen["description"] == added["description"]
+
+    # Pages opened before descriptions existed don't send one, and must not erase it.
+    url = f"{URL}/{added['id']}"
+    kept = client.put(url, json=body("Surgery today", "public"), headers=login()).json()
+    assert kept["description"] == added["description"]
+    cleared = client.put(url, json=new | {"description": ""}, headers=login()).json()
+    assert cleared["description"] == ""
+
+
+def test_description_is_optional_and_limited(client):
+    assert client.post(URL, json=body("Hi"), headers=login()).json()["description"] == ""
+    for bad in ["x" * 3001, "zero\0", 5]:
+        new = body("Hi") | {"description": bad}
+        assert client.post(URL, json=new, headers=login()).status_code == 422
+
+
 def test_users_cannot_change_each_others_requests(client):
     mine = client.post(URL, json=body("Mine", "public"), headers=login(1))
     url = f"{URL}/{mine.json()['id']}"
