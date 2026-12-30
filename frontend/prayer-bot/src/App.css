@@ -237,6 +237,81 @@ button.pray:active {
   line-height: 1.35;
 }
 
+/* "I prayed", with an arrow at its side that opens a menu above it. */
+.split {
+  position: relative;
+  display: flex;
+  gap: 2px;
+}
+
+.split .pray {
+  border-radius: 12px 0 0 12px;
+}
+
+.split .arrow {
+  flex: 0 0 60px;
+  padding: 0;
+  border-radius: 0 12px 12px 0;
+}
+
+.arrow svg {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 3;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.menu {
+  position: absolute;
+  right: 0;
+  bottom: calc(100% + 6px);
+  min-width: 220px;
+  overflow: hidden;
+  border-radius: 12px;
+  background: var(--card);
+  box-shadow: 0 4px 20px rgb(0 0 0 / 30%);
+}
+
+.menu button {
+  display: block;
+  width: 100%;
+  min-height: 52px;
+  border-radius: 0;
+  text-align: left;
+}
+
+.menu button:hover {
+  background: var(--bg);
+}
+
+.small {
+  margin: 8px 0 0;
+  font-size: 14px;
+  text-align: center;
+}
+
+.recorder audio {
+  display: block;
+  width: 100%;
+}
+
+.timer {
+  margin: 0;
+  font-size: 20px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+.dot {
+  display: inline-block;
+  width: 12px;
+  height: 12px;
+  margin-right: 6px;
+  border-radius: 50%;
+  background: var(--danger);
+}
+
 button.wide {
   width: 100%;
 }

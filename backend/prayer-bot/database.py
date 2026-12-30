@@ -20,8 +20,7 @@ TABLES = [
 MAX_DATABASE_INTEGER = 2**63 - 1
 
 # This runs on the live database each time the server starts, so it must never remove
-# or empty anything. To change a table that exists, add an ALTER TABLE that is safe to
-# repeat, such as ADD COLUMN IF NOT EXISTS with a DEFAULT.
+# or empty anything. To change a table that exists, add to NEW_COLUMNS below.
 CREATE_TABLES = """
 -- Everyone who has opened the app, so that they can be added to a group by username.
 CREATE TABLE IF NOT EXISTS users (
@@ -41,9 +40,6 @@ CREATE TABLE IF NOT EXISTS requests (
     anonymous BOOLEAN NOT NULL,
     created_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
-
--- Longer details, shown when a request is opened. Empty if there are none.
-ALTER TABLE requests ADD COLUMN IF NOT EXISTS description TEXT NOT NULL DEFAULT '';
 
 -- One row for each person who prayed for a request.
 CREATE TABLE IF NOT EXISTS prayers (
@@ -80,6 +76,14 @@ CREATE TABLE IF NOT EXISTS request_groups (
 )
 """
 
+# Columns added after their table went live, so each needs a DEFAULT or may be NULL.
+NEW_COLUMNS = [
+    # Longer details, shown when a request is opened. Empty if there are none.
+    ("requests", "description", "TEXT NOT NULL DEFAULT ''"),
+    # Whether it was a written or voice prayer. The words or recording are not saved.
+    ("prayers", "personal", "BOOLEAN NOT NULL DEFAULT false"),
+]
+
 
 @contextmanager
 def open_db() -> Iterator[psycopg.Connection]:
@@ -103,3 +107,12 @@ def create_tables() -> None:
         # Two servers may start at once, so the second waits for the first.
         db.execute("SELECT pg_advisory_xact_lock(1)")
         db.execute(CREATE_TABLES)
+        for table, column, definition in NEW_COLUMNS:
+            # Checked first, because ALTER TABLE makes everyone else wait for the table,
+            # even when there is nothing to add.
+            if not db.execute(
+                "SELECT 1 FROM information_schema.columns WHERE table_name = %s"
+                " AND column_name = %s AND table_schema = current_schema()",
+                (table, column),
+            ).fetchone():
+                db.execute(f"ALTER TABLE {table} ADD COLUMN {column} {definition}")

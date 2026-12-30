@@ -4,33 +4,79 @@ import json
 import logging
 import os
 from http.client import HTTPException
+from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
+from uuid import uuid4
 
 API_URL = "https://api.telegram.org"
 TIMEOUT_SECONDS = 5
+FILE_TIMEOUT_SECONDS = 20
+
+# A file name, its type and its content.
+File = tuple[str, str, bytes]
 
 logger = logging.getLogger(__name__)
 
 
-def notify_requester(user_id: int, new_prayers: int, told_before: bool) -> None:
-    """Tell a requester how many people prayed since the last message. It never raises, because the prayer is
-    already saved, and Telegram refuses messages to people who blocked the bot.
+def call_telegram(
+    method: str, files: dict[str, File] | None = None, **params
+) -> bool | None:
+    """Call a Telegram bot method, such as sendMessage, and return whether it worked.
+
+    None means that Telegram gave no clear answer, so it may have worked.
+
+    It never raises, because Telegram also refuses ordinary things, such as messages to
+    people who blocked the bot. See https://core.telegram.org/bots/api
     """
-    more = "more " if told_before else ""
-    people = "person" if new_prayers == 1 else "people"
-    text = f"{new_prayers} {more}{people} prayed for you!"
+    if files:
+        body, content_type = build_form(params, files)
+        timeout = FILE_TIMEOUT_SECONDS
+    else:
+        body, content_type = json.dumps(params).encode(), "application/json"
+        timeout = TIMEOUT_SECONDS
     request = Request(
-        f"{API_URL}/bot{os.environ['TELEGRAM_BOT_TOKEN']}/sendMessage",
-        data=json.dumps({"chat_id": user_id, "text": text}).encode(),
-        headers={"Content-Type": "application/json"},
+        f"{API_URL}/bot{os.environ['TELEGRAM_BOT_TOKEN']}/{method}",
+        data=body,
+        headers={"Content-Type": content_type},
     )
     try:
-        with urlopen(request, timeout=TIMEOUT_SECONDS):
-            pass
+        with urlopen(request, timeout=timeout):
+            return True
     except (OSError, HTTPException) as error:
         # Never log the error itself or the address, which contains the bot token.
         logger.warning(
-            "Prayer notification not sent: %s %s",
+            "Telegram %s failed: %s %s",
+            method,
             type(error).__name__,
             getattr(error, "code", ""),
         )
+        if isinstance(error, HTTPError) and error.code >= 500:
+            return None
+        # Other URLErrors mean that Telegram refused, or that it was never reached.
+        return False if isinstance(error, URLError) else None
+
+
+def build_form(params: dict, files: dict[str, File]) -> tuple[bytes, str]:
+    """Return the body and type of a form with files, which JSON can't carry."""
+    boundary = uuid4().hex
+    parts = [
+        f'--{boundary}\r\nContent-Disposition: form-data; name="{name}"\r\n\r\n'
+        f"{value}\r\n".encode()
+        for name, value in params.items()
+    ]
+    for field, (name, content_type, content) in files.items():
+        head = (
+            f'--{boundary}\r\nContent-Disposition: form-data; name="{field}";'
+            f' filename="{name}"\r\nContent-Type: {content_type}\r\n\r\n'
+        )
+        parts.append(head.encode() + content + b"\r\n")
+    body = b"".join(parts) + f"--{boundary}--\r\n".encode()
+    return body, f"multipart/form-data; boundary={boundary}"
+
+
+def notify_requester(user_id: int, new_prayers: int, told_before: bool) -> None:
+    """Tell a requester how many people prayed since the last message."""
+    more = "more " if told_before else ""
+    people = "person" if new_prayers == 1 else "people"
+    text = f"{new_prayers} {more}{people} prayed for you!"
+    call_telegram("sendMessage", chat_id=user_id, text=text)

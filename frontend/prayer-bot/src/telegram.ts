@@ -5,6 +5,9 @@ type TelegramWebApp = {
   /** The same details, already decoded. Only for display, never to prove who it is. */
   initDataUnsafe: { user?: { allows_write_to_pm?: boolean } }
   ready: () => void
+  /** Makes Telegram ask before it closes the app. */
+  enableClosingConfirmation: () => void
+  disableClosingConfirmation: () => void
   isVersionAtLeast: (version: string) => boolean
   /** Asks the user to let the bot send them messages. */
   requestWriteAccess: () => void
@@ -17,6 +20,13 @@ declare global {
 }
 
 export const telegram = window.Telegram?.WebApp
+
+/** Sets whether Telegram asks before it closes the app, while something is unsent. */
+export function confirmClosing(confirm: boolean) {
+  if (!telegram?.isVersionAtLeast('6.2')) return
+  if (confirm) telegram.enableClosingConfirmation()
+  else telegram.disableClosingConfirmation()
+}
 
 /** Asks to let the bot message the user, unless they already allowed it. */
 export function askToNotify() {
