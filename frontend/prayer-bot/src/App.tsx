@@ -1,13 +1,25 @@
 import { useEffect, useState } from 'react'
 import { listRequests } from './api'
-import type { PrayerRequest, Tab } from './api'
+import type { Group, PrayerRequest, Source } from './api'
+import { GroupList } from './GroupList'
+import { GroupMembers } from './GroupMembers'
 import { RequestCard } from './RequestCard'
 import { RequestForm } from './RequestForm'
 import { telegram } from './telegram'
 import './App.css'
 
+type Tab = 'mine' | 'groups' | 'public'
+
+const EMPTY = {
+  mine: 'Nothing here yet. Add your first prayer request.',
+  groups: 'Nothing shared with this group yet.',
+  public: 'Nobody has shared a prayer request yet.',
+}
+
 function App() {
   const [tab, setTab] = useState<Tab>('mine')
+  /** The group that is open in the Groups tab, or null for the list of groups. */
+  const [group, setGroup] = useState<Group | null>(null)
   /** Going up by one loads the list again. */
   const [loadCount, setLoadCount] = useState(0)
   /** null while the list is loading. */
@@ -16,19 +28,22 @@ function App() {
   /** What the form is open for: a new request, an existing one, or null if closed. */
   const [editing, setEditing] = useState<'new' | PrayerRequest | null>(null)
 
+  /** Which requests are on screen, or null on the list of groups. */
+  const source: Source | null = tab === 'groups' ? (group?.id ?? null) : tab
+
   useEffect(() => telegram?.ready(), [])
 
   useEffect(() => {
-    if (!telegram?.initData) return
+    if (!telegram?.initData || source === null) return
     let current = true // false once a newer load has started
-    listRequests(tab).then(
+    listRequests(source).then(
       (loaded) => current && setRequests(loaded),
       (e: Error) => current && setError(e.message),
     )
     return () => {
       current = false
     }
-  }, [tab, loadCount])
+  }, [source, loadCount])
 
   /** Loads the list again without closing an open form. */
   function reload() {
@@ -43,8 +58,9 @@ function App() {
     )
   }
 
-  function show(nextTab: Tab) {
+  function show(nextTab: Tab, nextGroup: Group | null = null) {
     setTab(nextTab)
+    setGroup(nextGroup)
     setRequests(null)
     setEditing(null)
     reload()
@@ -66,7 +82,8 @@ function App() {
         <h1>{editing === 'new' ? 'New prayer request' : 'Edit prayer request'}</h1>
         <RequestForm
           request={editing === 'new' ? undefined : editing}
-          onSaved={() => show(editing === 'new' ? 'mine' : tab)}
+          group={group ?? undefined}
+          onSaved={() => (editing === 'new' && !group ? show('mine') : show(tab, group))}
           onCancel={() => setEditing(null)}
         />
       </main>
@@ -75,18 +92,33 @@ function App() {
 
   return (
     <main>
-      <h1>Prayer requests</h1>
+      <h1>{group?.name ?? 'Prayer requests'}</h1>
       <nav>
         <button aria-pressed={tab === 'mine'} onClick={() => show('mine')}>
           Mine
+        </button>
+        <button aria-pressed={tab === 'groups'} onClick={() => show('groups')}>
+          Groups
         </button>
         <button aria-pressed={tab === 'public'} onClick={() => show('public')}>
           Everyone
         </button>
       </nav>
-      <button className="primary wide" onClick={() => setEditing('new')}>
-        Add prayer request
-      </button>
+      {source === null ? (
+        <GroupList key={loadCount} onOpen={(opened) => show('groups', opened)} />
+      ) : (
+        <button className="primary wide" onClick={() => setEditing('new')}>
+          Add prayer request
+        </button>
+      )}
+      {group && (
+        <GroupMembers
+          key={group.id}
+          group={group}
+          onLeft={() => show('groups')}
+          onMemberRemoved={reload}
+        />
+      )}
 
       {error && (
         <div className="actions">
@@ -94,14 +126,8 @@ function App() {
           <button onClick={reload}>Try again</button>
         </div>
       )}
-      {!requests && !error && <p className="hint">Loading…</p>}
-      {requests?.length === 0 && (
-        <p className="hint">
-          {tab === 'mine'
-            ? 'Nothing here yet. Add your first prayer request.'
-            : 'Nobody has shared a prayer request yet.'}
-        </p>
-      )}
+      {source !== null && !requests && !error && <p className="hint">Loading…</p>}
+      {requests?.length === 0 && <p className="hint">{EMPTY[tab]}</p>}
       <ul>
         {requests?.map((request) => (
           <RequestCard

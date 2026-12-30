@@ -8,12 +8,30 @@ import psycopg
 from psycopg.rows import dict_row
 
 # Every table, for backups. A table that refers to another goes after it.
-TABLES = ["requests", "prayers"]
+TABLES = [
+    "users",
+    "requests",
+    "prayers",
+    "prayer_groups",
+    "group_members",
+    "request_groups",
+]
+
+MAX_DATABASE_INTEGER = 2**63 - 1
 
 # This runs on the live database each time the server starts, so it must never remove
 # or empty anything. To change a table that exists, add an ALTER TABLE that is safe to
 # repeat, such as ADD COLUMN IF NOT EXISTS with a DEFAULT.
 CREATE_TABLES = """
+-- Everyone who has opened the app, so that they can be added to a group by username.
+CREATE TABLE IF NOT EXISTS users (
+    user_id BIGINT PRIMARY KEY,
+    name TEXT NOT NULL,
+    username TEXT,
+    signed_in_at BIGINT NOT NULL -- in Unix seconds
+);
+CREATE UNIQUE INDEX IF NOT EXISTS users_username ON users (lower(username));
+
 CREATE TABLE IF NOT EXISTS requests (
     id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     user_id BIGINT NOT NULL,
@@ -34,6 +52,31 @@ CREATE TABLE IF NOT EXISTS prayers (
     notified_at TIMESTAMPTZ, -- when the requester was told, or NULL if not yet
     created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
     PRIMARY KEY (request_id, user_id)
+);
+
+CREATE TABLE IF NOT EXISTS prayer_groups (
+    id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    name TEXT NOT NULL,
+    owner_id BIGINT NOT NULL,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+-- One row for each person in a group, including its owner.
+CREATE TABLE IF NOT EXISTS group_members (
+    id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    group_id BIGINT NOT NULL REFERENCES prayer_groups (id) ON DELETE CASCADE,
+    user_id BIGINT NOT NULL,
+    user_name TEXT NOT NULL,
+    can_manage BOOLEAN NOT NULL, -- may add and remove people; the owner always may
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    UNIQUE (group_id, user_id)
+);
+
+-- The groups that a request is shared with.
+CREATE TABLE IF NOT EXISTS request_groups (
+    request_id BIGINT NOT NULL REFERENCES requests (id) ON DELETE CASCADE,
+    group_id BIGINT NOT NULL REFERENCES prayer_groups (id) ON DELETE CASCADE,
+    PRIMARY KEY (request_id, group_id)
 )
 """
 

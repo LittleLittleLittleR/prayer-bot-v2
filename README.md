@@ -11,9 +11,13 @@ to yourself.
 **Status:** early version. No public bot has been announced yet, but you can
 [set up your own](backend/prayer-bot/README.md#put-it-online).
 
-| Your requests | Adding one | Everyone's requests | Praying for one |
-| --- | --- | --- | --- |
-| ![The Mine tab, listing two of the user's own requests with Edit and Delete buttons, one of them prayed for by 3 people](docs/images/mine.png) | ![The form for a new request, with Everyone using the bot and Hide my name chosen](docs/images/add.png) | ![The Everyone tab, listing requests from three people, one of them shown as Anonymous, with Pray for this buttons](docs/images/everyone.png) | ![One request in large text with its details, above the I prayed button](docs/images/pray.png) |
+| Your requests | Adding one | Everyone's requests |
+| --- | --- | --- |
+| ![The Mine tab, listing two of the user's own requests with Edit and Delete buttons, one of them prayed for by 3 people](docs/images/mine.png) | ![The form for a new request, with My groups and one group chosen](docs/images/add.png) | ![The Everyone tab, listing requests from three people, one of them shown as Anonymous, with Pray for this buttons](docs/images/everyone.png) |
+
+| Praying for one | A group |
+| --- | --- |
+| ![One request in large text with its details, above the I prayed button](docs/images/pray.png) | ![A group in the Groups tab, with its members and two requests shared with it](docs/images/group.png) |
 
 The names and requests in these pictures are made up.
 
@@ -29,8 +33,8 @@ phone the app opens as a half-height panel. Telegram Desktop opens a separate wi
   details and who sees it.
 - **Delete:** tap **Delete**, then **Yes, delete**. You can't undo this. Private backups
   can still hold the request for about 30 days.
-- **Pray:** in the **Everyone** tab, tap **Pray for this** under someone's request. It opens
-  on a screen of its own, with any details they added. When you have prayed, tap
+- **Pray:** in the **Groups** or **Everyone** tab, tap **Pray for this** under someone's
+  request. It opens on a screen of its own, with any details they added. When you have prayed, tap
   **I prayed**. You can do this once for each request, and can't undo it.
 - **Read more:** this appears under requests that have more details.
 
@@ -43,21 +47,45 @@ If Telegram asks whether the bot may message you, allow it, or no messages will 
 You can only edit or delete your own requests. If the app says your session has ended,
 close it and open it again from the bot.
 
+### Groups
+
+Groups are made inside the bot. They are separate from Telegram's group chats.
+
+- **Start one:** in the **Groups** tab, tap **New group** and name it. You are its owner.
+- **Add people:** open the line with the number of members and enter someone's Telegram
+  username. They need to have a username, and to have opened this bot once.
+- **Share a request:** choose **My groups** in the form, and tick one or more groups.
+- **Leave:** your requests stop being shared with that group, but stay in your own list.
+
+| Who | What they can do |
+| --- | --- |
+| Everyone in the group | See the members' names and the group's requests, and leave |
+| People the owner chose | Also add people, and remove ordinary members |
+| The owner | Also remove anyone, choose who may add and remove people, and make someone else the owner |
+
+If the owner leaves, the member who has been there longest becomes the owner. Nobody can
+delete a group, but it disappears when the last person leaves. No request is ever deleted
+because of a group.
+
+Anyone who knows your username can add you to a group, and then sees your first name. You
+can leave at any time.
+
 ### Who can see a request
 
 | Your choice | What other users see |
 | --- | --- |
-| **Only me** (already chosen for a new request) | Nothing |
+| **Only me** (already chosen, unless you start inside a group) | Nothing |
+| **My groups** | Members of the groups you ticked see your request, any details, its date and your Telegram first name |
 | **Everyone using the bot** | Your request, any details, its date and your Telegram first name |
-| **Everyone using the bot**, with **Hide my name** | Your request, any details and its date, from "Anonymous" |
+| **Hide my name**, with either of those two | The name is "Anonymous". In a small group, people may still guess |
 
 The **Mine** tab shows all your own requests. The **Everyone** tab shows the 100 newest
-shared requests, including yours. "Everyone" means anyone who opens the bot, not only
+requests shared with everyone, including yours. "Everyone" means anyone who opens the bot, not only
 people you know.
 
 **Whoever runs the bot can still read everything in its database.** That includes "Only
-me" requests, the names and Telegram user IDs behind "Anonymous" ones, and the user IDs of
-people who prayed. Don't write anything you would not want them to read.
+me" requests, the names and Telegram user IDs behind "Anonymous" ones, the user IDs of
+people who prayed, and the name and username of everyone who has opened the bot. Don't write anything you would not want them to read.
 
 ## How it works
 
@@ -93,5 +121,4 @@ In no promised order:
 
 - Follow a request and get status updates.
 - Get a daily reminder to pray.
-- Make groups inside the bot.
 - Share a request with chosen people only.

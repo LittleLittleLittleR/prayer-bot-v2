@@ -13,7 +13,7 @@ from dataclasses import dataclass
 from typing import Annotated
 from urllib.parse import parse_qsl
 
-from fastapi import Header, HTTPException
+from fastapi import Depends, Header, HTTPException
 
 MAX_AGE_SECONDS = 24 * 60 * 60
 CLOCK_SKEW_SECONDS = 60
@@ -23,6 +23,8 @@ CLOCK_SKEW_SECONDS = 60
 class TelegramUser:
     id: int
     name: str
+    username: str | None  # without the "@"; not everyone has one
+    signed_in_at: int  # when Telegram signed these details, in Unix seconds
 
 
 def read_user(init_data: str, bot_token: str) -> TelegramUser:
@@ -35,13 +37,19 @@ def read_user(init_data: str, bot_token: str) -> TelegramUser:
     if not hmac.compare_digest(expected_hash.encode(), received_hash.encode()):
         raise ValueError("signature does not match")
 
-    age = time.time() - int(fields.get("auth_date", "0"))
+    signed_in_at = int(fields.get("auth_date", "0"))
+    age = time.time() - signed_in_at
     if not -CLOCK_SKEW_SECONDS <= age <= MAX_AGE_SECONDS:
         raise ValueError("sign-in has expired")
     if "user" not in fields:
         raise ValueError("no user in sign-in")
     user = json.loads(fields["user"])
-    return TelegramUser(id=int(user["id"]), name=str(user.get("first_name", "")))
+    return TelegramUser(
+        id=int(user["id"]),
+        name=str(user.get("first_name", "")),
+        username=user.get("username"),
+        signed_in_at=signed_in_at,
+    )
 
 
 def current_user(authorization: Annotated[str, Header()] = "") -> TelegramUser:
@@ -57,3 +65,7 @@ def current_user(authorization: Annotated[str, Header()] = "") -> TelegramUser:
         return read_user(init_data, bot_token)
     except (ValueError, KeyError, TypeError):
         raise HTTPException(401, "Please reopen the app from Telegram.") from None
+
+
+# The type of a route's "user" parameter. It lets only signed-in users in.
+User = Annotated[TelegramUser, Depends(current_user)]

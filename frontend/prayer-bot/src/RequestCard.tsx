@@ -10,6 +10,16 @@ type Props = {
   onPrayed: () => void
 }
 
+/** Who asked and, on the user's own requests, who can see it. */
+function describe({ mine, visibility, name, groups }: PrayerRequest) {
+  const who = name ?? 'Anonymous'
+  if (!mine) return who
+  if (visibility === 'public') return `${who} (you), visible to everyone`
+  // A request loses its groups when they are deleted or the user leaves them.
+  if (visibility === 'only_me' || !groups.length) return 'Only me'
+  return `${who} (you), visible to ${groups.map((group) => group.name).join(', ')}`
+}
+
 /** One prayer request. Its owner gets Edit and Delete buttons, and others can pray for it. */
 export function RequestCard({ request, onEdit, onDeleted, onPrayed }: Props) {
   /** Deleting can't be undone, so it takes a second tap. */
@@ -31,13 +41,11 @@ export function RequestCard({ request, onEdit, onDeleted, onPrayed }: Props) {
     }
   }
 
-  const who = request.visibility === 'only_me' ? 'Only me' : (request.name ?? 'Anonymous')
   return (
     <li className="card">
       <p>{request.text}</p>
       <p className="hint">
-        {who}
-        {request.visibility === 'public' && request.mine && ' (you), visible to everyone'}
+        {describe(request)}
         {' · '}
         <time dateTime={request.created_at}>
           {new Date(request.created_at).toLocaleDateString()}

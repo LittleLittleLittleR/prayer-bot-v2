@@ -1,7 +1,7 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
-import { saveRequest } from './api'
-import type { PrayerRequest } from './api'
+import { listGroups, saveRequest } from './api'
+import type { Group, PrayerRequest, Visibility } from './api'
 import { askToNotify } from './telegram'
 
 const MAX_LENGTH = 1000
@@ -10,31 +10,58 @@ const MAX_DESCRIPTION_LENGTH = 3000
 type Props = {
   /** The request to edit. Leave it out to add a new one. */
   request?: PrayerRequest
+  /** The group that is open. A new request starts out shared with it. */
+  group?: Group
   onSaved: () => void
   onCancel: () => void
 }
 
 /** Form for adding or editing a prayer request. */
-export function RequestForm({ request, onSaved, onCancel }: Props) {
+export function RequestForm({ request, group, onSaved, onCancel }: Props) {
   const [text, setText] = useState(request?.text ?? '')
   const [description, setDescription] = useState(request?.description ?? '')
-  const [isPublic, setIsPublic] = useState(request?.visibility === 'public')
+  const [visibility, setVisibility] = useState<Visibility>(
+    request?.visibility ?? (group ? 'groups' : 'only_me'),
+  )
+  const [groupIds, setGroupIds] = useState<number[]>(
+    request ? request.groups.map((shared) => shared.id) : group ? [group.id] : [],
+  )
+  /** The user's groups, or null while they are loading. */
+  const [groups, setGroups] = useState<Group[] | null>(null)
   const [anonymous, setAnonymous] = useState(request?.anonymous ?? false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
+
+  useEffect(() => {
+    listGroups().then(showGroups, (e: Error) => setError(e.message))
+  }, [])
+
+  /** Also unticks groups the user is no longer in, because they have no checkbox. */
+  function showGroups(current: Group[]) {
+    setGroups(current)
+    setGroupIds((ids) => ids.filter((id) => current.some((group) => group.id === id)))
+  }
+
+  function toggleGroup(id: number) {
+    setGroupIds((ids) => (ids.includes(id) ? ids.filter((i) => i !== id) : [...ids, id]))
+  }
 
   async function handleSubmit(event: FormEvent) {
     event.preventDefault()
     setBusy(true)
     setError('')
     try {
-      const visibility = isPublic ? 'public' : 'only_me'
-      await saveRequest({ text, description, visibility, anonymous }, request?.id)
-      if (isPublic) askToNotify()
+      await saveRequest(
+        { text, description, visibility, anonymous, group_ids: groupIds },
+        request?.id,
+      )
+      if (visibility !== 'only_me') askToNotify()
       onSaved()
     } catch (e) {
       setError((e as Error).message)
       setBusy(false)
+      // Saving fails if the user has just been removed from a group.
+      listGroups().then(showGroups, () => {})
     }
   }
 
@@ -65,8 +92,8 @@ export function RequestForm({ request, onSaved, onCancel }: Props) {
           <input
             type="radio"
             name="visibility"
-            checked={!isPublic}
-            onChange={() => setIsPublic(false)}
+            checked={visibility === 'only_me'}
+            onChange={() => setVisibility('only_me')}
           />
           Only me
         </label>
@@ -74,12 +101,38 @@ export function RequestForm({ request, onSaved, onCancel }: Props) {
           <input
             type="radio"
             name="visibility"
-            checked={isPublic}
-            onChange={() => setIsPublic(true)}
+            checked={visibility === 'groups'}
+            onChange={() => setVisibility('groups')}
+          />
+          My groups
+        </label>
+        {visibility === 'groups' && (
+          <div className="choices">
+            {groups?.length === 0 && (
+              <p className="hint">You are not in a group yet. Start one in the Groups tab.</p>
+            )}
+            {groups?.map(({ id, name }) => (
+              <label key={id}>
+                <input
+                  type="checkbox"
+                  checked={groupIds.includes(id)}
+                  onChange={() => toggleGroup(id)}
+                />
+                {name}
+              </label>
+            ))}
+          </div>
+        )}
+        <label>
+          <input
+            type="radio"
+            name="visibility"
+            checked={visibility === 'public'}
+            onChange={() => setVisibility('public')}
           />
           Everyone using the bot
         </label>
-        {isPublic && (
+        {visibility !== 'only_me' && (
           <label>
             <input
               type="checkbox"
@@ -95,7 +148,10 @@ export function RequestForm({ request, onSaved, onCancel }: Props) {
         <button type="button" disabled={busy} onClick={onCancel}>
           Cancel
         </button>
-        <button className="primary" disabled={busy || !text.trim()}>
+        <button
+          className="primary"
+          disabled={busy || !text.trim() || (visibility === 'groups' && !groupIds.length)}
+        >
           Save
         </button>
       </div>

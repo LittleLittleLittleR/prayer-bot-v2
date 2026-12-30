@@ -22,8 +22,13 @@ def sign(fields: dict, token: str = TOKEN) -> dict:
     return {"Authorization": "tma " + urlencode({**fields, "hash": signature})}
 
 
-def login(user_id: int = 1, age: int = 0, token: str = TOKEN) -> dict:
-    user = json.dumps({"id": user_id, "first_name": f"User {user_id}"})
+def login(
+    user_id: int = 1, age: int = 0, token: str = TOKEN, username: str | None = None
+) -> dict:
+    details = {"id": user_id, "first_name": f"User {user_id}"}
+    if username:
+        details["username"] = username
+    user = json.dumps(details)
     return sign({"user": user, "auth_date": str(int(time.time()) - age)}, token)
 
 
