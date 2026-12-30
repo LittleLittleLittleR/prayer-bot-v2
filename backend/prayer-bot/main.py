@@ -15,9 +15,10 @@ from vercel.headers import set_headers
 
 from backup import save_backup
 from database import MAX_DATABASE_INTEGER, create_tables, open_db
-from groups import DatabaseId, find_group, router, save_user, share_with_groups
+from groups import DatabaseId, find_group, save_user, share_with_groups
+from groups import router as groups_router
+from prayers import router as prayers_router
 from telegram_auth import User
-from telegram_notify import notify_requester
 
 FRONTEND_DIST = Path(__file__).parent / "dist"
 MAX_LISTED_REQUESTS = 100
@@ -40,13 +41,6 @@ SELECT id, text, description, created_at, visibility, anonymous, user_id = %(vie
 FROM requests
 """
 
-# Whether the viewer may see someone else's request.
-VISIBLE_TO_VIEWER = """
-(visibility = 'public' OR visibility = 'groups' AND EXISTS (
-    SELECT FROM request_groups AS r JOIN group_members AS m ON m.group_id = r.group_id
-    WHERE r.request_id = requests.id AND m.user_id = %(viewer)s))
-"""
-
 
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncIterator[None]:
@@ -56,7 +50,8 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
 
 
 app = FastAPI(title="Prayer bot", lifespan=lifespan)
-app.include_router(router)
+app.include_router(groups_router)
+app.include_router(prayers_router)
 
 Visibility = Literal["only_me", "groups", "public"]
 
@@ -211,44 +206,6 @@ def delete_request(request_id: DatabaseId, user: User) -> None:
         )
         if deleted.rowcount == 0:
             raise HTTPException(404, "This prayer request no longer exists.")
-
-
-@app.post("/api/prayer-requests/{request_id}/prayers", status_code=204)
-def pray(request_id: DatabaseId, user: User) -> None:
-    """Record that the user prayed, and tell the requester at most once an hour."""
-    with open_db() as db:
-        # The lock makes prayers for one request take turns, so that two at once
-        # can't both send a message.
-        request = db.execute(
-            "SELECT user_id FROM requests"
-            f" WHERE id = %(id)s AND user_id <> %(viewer)s AND {VISIBLE_TO_VIEWER}"
-            " FOR UPDATE",
-            {"id": request_id, "viewer": user.id},
-        ).fetchone()
-        if request is None:
-            raise HTTPException(404, "This prayer request no longer exists.")
-        added = db.execute(
-            "INSERT INTO prayers (request_id, user_id) VALUES (%s, %s)"
-            " ON CONFLICT DO NOTHING",
-            (request_id, user.id),
-        )
-        if added.rowcount == 0:
-            return
-        told = db.execute(
-            "SELECT count(notified_at) > 0 AS before,"
-            " coalesce(max(notified_at) > now() - interval '1 hour', false) AS recently"
-            " FROM prayers WHERE request_id = %s",
-            (request_id,),
-        ).fetchone()
-        if told["recently"]:
-            return  # The next message will count this prayer too.
-        new_prayers = db.execute(
-            "UPDATE prayers SET notified_at = now()"
-            " WHERE request_id = %s AND notified_at IS NULL",
-            (request_id,),
-        ).rowcount
-    # Outside the block, so the prayer is saved even if Telegram is slow or fails.
-    notify_requester(request["user_id"], new_prayers, told["before"])
 
 
 @app.get("/api/backup", include_in_schema=False)

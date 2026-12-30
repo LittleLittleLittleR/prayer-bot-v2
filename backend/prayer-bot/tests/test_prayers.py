@@ -21,7 +21,8 @@ def telegram(monkeypatch):
     class Handler(BaseHTTPRequestHandler):
         def do_POST(self):
             data = self.rfile.read(int(self.headers["Content-Length"]))
-            server.sent.append((self.path, json.loads(data)))
+            is_json = self.headers["Content-Type"] == "application/json"
+            server.sent.append((self.path, json.loads(data) if is_json else data))
             sleep(server.delay)
             self.send_response(server.status)
             self.end_headers()
@@ -31,7 +32,7 @@ def telegram(monkeypatch):
 
     server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
     server.sent, server.status, server.delay = [], 200, 0
-    threading.Thread(target=server.serve_forever, daemon=True).start()
+    threading.Thread(target=server.serve_forever, args=(0.01,), daemon=True).start()
     monkeypatch.setattr(
         telegram_notify, "API_URL", f"http://127.0.0.1:{server.server_port}"
     )
@@ -112,7 +113,7 @@ def test_slow_telegram_keeps_the_prayer(client, telegram, monkeypatch, caplog):
     request_id = add(client)
     assert pray(client, request_id) == 204
     assert client.get(URL, headers=login(1)).json()[0]["prayer_count"] == 1
-    assert "not sent" in caplog.text
+    assert "sendMessage failed" in caplog.text
 
 
 def test_delete_removes_prayers(client, telegram):

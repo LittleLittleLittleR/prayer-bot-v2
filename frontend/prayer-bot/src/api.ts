@@ -56,14 +56,21 @@ export type Source = 'mine' | 'public' | number
 const REQUESTS = '/api/prayer-requests'
 const GROUPS = '/api/groups'
 
+/** An error that means the user's prayer has been counted, so there is nothing to send. */
+export class AlreadyCounted extends Error {}
+
 /** Calls the backend as the signed-in Telegram user. Throws a readable error. */
-async function call(url: string, method = 'GET', body?: object): Promise<Response> {
+async function call(
+  url: string,
+  method = 'GET',
+  body?: object | Blob,
+): Promise<Response> {
   const response = await fetch(url, {
     method,
-    body: body && JSON.stringify(body),
+    body: body instanceof Blob ? body : body && JSON.stringify(body),
     headers: {
       Authorization: `tma ${telegram?.initData ?? ''}`,
-      'Content-Type': 'application/json',
+      'Content-Type': body instanceof Blob ? body.type : 'application/json',
     },
   }).catch(() => {
     throw new Error('Could not reach the server. Please try again.')
@@ -71,9 +78,15 @@ async function call(url: string, method = 'GET', body?: object): Promise<Respons
   if (response.status === 401) {
     throw new Error('Your session has ended. Please reopen the app from Telegram.')
   }
-  if (response.status === 403 || response.status === 404) {
-    // The backend says what is wrong, in words meant for the user.
-    throw new Error((await response.json()).detail)
+  if ([403, 404, 409, 413, 415, 502, 504].includes(response.status)) {
+    // The backend says what is wrong, in words meant for the user. Vercel's own errors
+    // have no such words, and get the message below.
+    const answer = await response.json().catch(() => null)
+    if (typeof answer?.detail === 'string') {
+      // 409 also comes from groups, which don't look at the kind of error.
+      const counted = response.status === 409 || response.status === 504
+      throw counted ? new AlreadyCounted(answer.detail) : new Error(answer.detail)
+    }
   }
   if (!response.ok) {
     throw new Error('Something went wrong. Please try again.')
@@ -99,8 +112,13 @@ export async function deleteRequest(id: number): Promise<void> {
   await call(`${REQUESTS}/${id}`, 'DELETE')
 }
 
-export async function sendPrayer(id: number): Promise<void> {
-  await call(`${REQUESTS}/${id}/prayers`, 'POST')
+/** Marks a request as prayed for, and sends the requester the words or recording, if any. */
+export async function sendPrayer(id: number, prayer?: string | Blob): Promise<void> {
+  if (prayer instanceof Blob) {
+    await call(`${REQUESTS}/${id}/voice-prayer`, 'POST', prayer)
+  } else {
+    await call(`${REQUESTS}/${id}/prayers`, 'POST', prayer ? { text: prayer } : undefined)
+  }
 }
 
 export async function listGroups(): Promise<Group[]> {

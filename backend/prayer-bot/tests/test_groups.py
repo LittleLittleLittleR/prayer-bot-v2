@@ -194,7 +194,7 @@ def test_edit_changes_who_can_see_it(client):
 
 def test_only_members_can_pray(client, monkeypatch):
     sent = []
-    monkeypatch.setattr("main.notify_requester", lambda *args: sent.append(args))
+    monkeypatch.setattr("prayers.notify_requester", lambda *args: sent.append(args))
     group = create(client)
     add(client, group["id"], 2)
     url = f"{URL}/{share(client, [group['id']]).json()['id']}/prayers"

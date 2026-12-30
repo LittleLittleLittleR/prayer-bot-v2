@@ -149,13 +149,15 @@ copy of the app.
 | --- | --- |
 | `main.py` | The API routes and the rules for valid input. It also serves the built page |
 | `groups.py` | The routes and rules for groups |
+| `prayers.py` | Praying for a request, by a tap, written words or a voice recording |
 | `telegram_auth.py` | Checks Telegram's signature and works out who the user is |
-| `telegram_notify.py` | Sends the message that tells someone their request was prayed for |
+| `telegram_notify.py` | Calls Telegram, for example to tell someone their request was prayed for |
 | `database.py` | Creates the tables and opens database connections |
 | `backup.py` | Saves a copy of every table |
 | `restore.py` | Puts a copy into an empty database |
 | `tests/test_prayer_requests.py` | Tests the API, including who can see and change what |
 | `tests/test_prayers.py` | Tests "I prayed" and its message, with a fake Telegram server |
+| `tests/test_personal_prayers.py` | Tests written and voice prayers, and that they stay anonymous |
 | `tests/test_groups.py` | Tests who can change a group and see its requests |
 | `tests/test_data_safety.py` | Tests backups, and that updates keep saved requests |
 | `dist/` | The built page. `npm run build` creates it, and Git ignores it |
@@ -164,8 +166,8 @@ To add a feature, work in this order:
 
 1. **Data:** if it needs a new table, add it in `database.py`, and add its name to
    `TABLES` there so that it is backed up. `create_tables` runs each time the server
-   starts, but `CREATE TABLE IF NOT EXISTS` skips a table that already exists. A new column on `requests`
-   also needs an `ALTER TABLE … ADD COLUMN IF NOT EXISTS` there, with a `DEFAULT`. Don't
+   starts, but `CREATE TABLE IF NOT EXISTS` skips a table that already exists. So add a
+   new column to `NEW_COLUMNS` instead, with a `DEFAULT`. Don't
    remove or rename columns or tables that hold data. Run a backup before you merge.
 2. **API:** add a route in `main.py`, above the line that serves the page. Give it a
    `user: User` parameter so that only signed-in users can call it. In changes to a
@@ -183,7 +185,8 @@ To add a feature, work in this order:
 | `POST /api/prayer-requests` | Adds a request |
 | `PUT /api/prayer-requests/{id}` | Replaces one of the user's own requests |
 | `DELETE /api/prayer-requests/{id}` | Deletes one of the user's own requests, and its prayers |
-| `POST /api/prayer-requests/{id}/prayers` | Records that the user prayed for someone's shared request |
+| `POST /api/prayer-requests/{id}/prayers` | Records that the user prayed for someone's shared request. With a `text` of up to 2,000 characters, also sends it to that person |
+| `POST /api/prayer-requests/{id}/voice-prayer` | Records that the user prayed, and sends that person a voice recording. The body is the file, as `audio/ogg` or `audio/mp4`, up to 4 MB |
 | `GET /api/groups` | Lists the groups the user is in |
 | `POST /api/groups` | Creates a group from a `name` of 1 to 50 characters |
 | `GET /api/groups/{id}` | Shows a group and its members |
@@ -214,9 +217,12 @@ stays.
 | 401 | The sign-in is missing, wrong or too old |
 | 403 | The user is in this group, but may not make this change |
 | 404 | The request, group or person doesn't exist, or the user may not do this to it |
-| 409 | The user tried to remove themselves instead of leaving |
+| 409 | The user has already prayed for this request, or tried to remove themselves instead of leaving |
+| 413, 415 | The recording is too big, or not a kind that Telegram plays |
 | 422 | The input is not valid |
+| 502 | Telegram refused, so the prayer was not counted |
 | 503 | The server has no `TELEGRAM_BOT_TOKEN` |
+| 504 | Telegram gave no clear answer, so the prayer was counted but may not have arrived |
 
 While the server runs, http://localhost:8000/docs lists the routes and fields. You
 can't try them out there, because it has no Telegram sign-in.
@@ -244,11 +250,22 @@ deletes them too:
 | `request_id` | The request |
 | `user_id` | The Telegram user ID of the person who prayed. The API never sends it to anyone |
 | `notified_at` | When the bot told the requester about this prayer, or empty if it hasn't yet. At most once an hour for each request, it counts all the empty ones in one message |
-| `created_at` | When they tapped "I prayed" |
+| `personal` | Whether it was a written or voice prayer. Its content is not saved |
+| `created_at` | When they prayed |
 
 The prayer is saved before the message is sent, so it counts even if Telegram refuses the
 message, for example because the requester blocked the bot. Messages are not
-retried, and the next one doesn't count those prayers again.
+retried, and the next one doesn't count those prayers again. Written and voice prayers
+work the other way round: they are not saved if Telegram refuses them, so that the sender
+can try again. If Telegram gives no clear answer in time, they are saved, so that nothing
+is sent twice.
+
+### Voice prayers
+
+Telegram plays only a few kinds of file as voice messages, and browsers record others. So
+the page repackages each recording first, as
+[its guide](../../frontend/prayer-bot/README.md#recording) explains. The server checks how
+the file starts, and passes it on in one call without storing it.
 
 Four tables make the groups work:
 

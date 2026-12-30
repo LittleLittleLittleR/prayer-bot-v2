@@ -17,7 +17,7 @@ to yourself.
 
 | Praying for one | A group |
 | --- | --- |
-| ![One request in large text with its details, above the I prayed button](docs/images/pray.png) | ![A group in the Groups tab, with its members and two requests shared with it](docs/images/group.png) |
+| ![One request in large text with its details, above the I prayed button, which has an arrow at its side](docs/images/pray.png) | ![A group in the Groups tab, with its members and two requests shared with it](docs/images/group.png) |
 
 The names and requests in these pictures are made up.
 
@@ -34,14 +34,20 @@ phone the app opens as a half-height panel. Telegram Desktop opens a separate wi
 - **Delete:** tap **Delete**, then **Yes, delete**. You can't undo this. Private backups
   can still hold the request for about 30 days.
 - **Pray:** in the **Groups** or **Everyone** tab, tap **Pray for this** under someone's
-  request. It opens on a screen of its own, with any details they added. When you have prayed, tap
-  **I prayed**. You can do this once for each request, and can't undo it.
+  request. It opens on a screen of its own, with any details they added. Then choose one
+  of these. The arrow beside **I prayed** opens the other two. You can do this once for each request, and can't undo it.
+  - **I prayed** only counts your prayer.
+  - **Write a prayer** sends the person your words, up to 2,000 characters.
+  - **Record a prayer** sends a voice recording of up to 3 minutes. You can listen to it
+    first. Telegram asks once whether the app may use your microphone.
 - **Read more:** this appears under requests that have more details.
 
 When people pray for your request, the bot sends you a message such as "3 more people
 prayed for you!", counting those since its last message. It sends at most one an hour for
 each request. Prayers after that are counted in the next message, once someone else
-prays. The total is always shown under your request. Neither says who prayed.
+prays. The total is always shown under your request. Written and voice prayers come
+straight away, each in a message of its own. Nothing says who prayed, but you may
+recognise a voice.
 If Telegram asks whether the bot may message you, allow it, or no messages will arrive.
 
 You can only edit or delete your own requests. If the app says your session has ended,
@@ -85,7 +91,10 @@ people you know.
 
 **Whoever runs the bot can still read everything in its database.** That includes "Only
 me" requests, the names and Telegram user IDs behind "Anonymous" ones, the user IDs of
-people who prayed, and the name and username of everyone who has opened the bot. Don't write anything you would not want them to read.
+people who prayed, and whether they sent a written or voice prayer, and the name and username of everyone who has opened the bot. Don't write anything you would not want them to read.
+
+Written and voice prayers are not saved in the database. They pass through the bot, and
+stay in the Telegram chat of the person who received them.
 
 ## How it works
 

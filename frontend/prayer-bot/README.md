@@ -10,7 +10,10 @@ TypeScript and Vite. The [main README](../../README.md) shows what it looks like
 | `index.html` | Loads Telegram's script, then the app |
 | `src/App.tsx` | The whole screen: the tabs, the list, and when the form is open |
 | `src/RequestCard.tsx` | One request, with its Edit and Delete buttons, or "Pray for this" on other people's |
-| `src/PrayerScreen.tsx` | One request opened on its own screen, with the "I prayed" button |
+| `src/PrayerScreen.tsx` | One request opened on its own screen, with the ways to pray for it |
+| `src/VoiceRecorder.tsx` | Recording a prayer, listening back and sending it |
+| `src/voice.ts` | Uses the microphone |
+| `src/voiceFile.ts` | Turns a recording into a file that Telegram plays |
 | `src/RequestForm.tsx` | The form for adding or editing a request |
 | `src/GroupList.tsx` | The list of groups, and the form to create one |
 | `src/GroupMembers.tsx` | One group's members, adding and removing them, and leaving |
@@ -43,6 +46,15 @@ Start the backend first, as described in its
 In a normal browser the page only says to open it from Telegram, because Telegram
 provides the sign-in. To see the rest, follow
 [Try it in Telegram](../../backend/prayer-bot/README.md#try-it-in-telegram).
+
+### Recording
+
+Telegram asks the user before the page may use the microphone. Where there is none, or it
+is refused, the page suggests writing instead.
+
+Most devices record WebM, and older iPhones MP4 in small pieces. `voiceFile.ts` uses
+[Mediabunny](https://mediabunny.dev) to put the same sound into an Ogg or an ordinary MP4
+file. It is a big library, so it loads only after someone has recorded.
 
 There are no automated tests for the page. Before you merge a change, run
 `npm run lint` and `npm run build`, and try the page.
