@@ -78,7 +78,7 @@ async function call(
   if (response.status === 401) {
     throw new Error('Your session has ended. Please reopen the app from Telegram.')
   }
-  if ([403, 404, 409, 413, 415, 502, 504].includes(response.status)) {
+  if ([403, 404, 409, 413, 415, 429, 502, 504].includes(response.status)) {
     // The backend says what is wrong, in words meant for the user. Vercel's own errors
     // have no such words, and get the message below.
     const answer = await response.json().catch(() => null)

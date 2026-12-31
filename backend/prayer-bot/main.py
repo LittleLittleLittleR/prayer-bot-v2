@@ -17,6 +17,7 @@ from backup import save_backup
 from database import MAX_DATABASE_INTEGER, create_tables, open_db
 from groups import DatabaseId, find_group, save_user, share_with_groups
 from groups import router as groups_router
+from limits import check_new_requests, check_public_requests, lock_user
 from prayers import router as prayers_router
 from telegram_auth import User
 
@@ -150,6 +151,10 @@ def list_group_requests(group_id: DatabaseId, user: User) -> list[PrayerRequest]
 @app.post("/api/prayer-requests", status_code=201)
 def add_request(new: PrayerRequestInput, user: User) -> PrayerRequest:
     with open_db() as db:
+        lock_user(db, user.id)
+        check_new_requests(db, user.id)
+        if new.visibility == "public":
+            check_public_requests(db, user.id)
         added = db.execute(
             "INSERT INTO requests (user_id, user_name, text, description, visibility,"
             " anonymous) VALUES (%s, %s, %s, %s, %s, %s) RETURNING id",
@@ -174,6 +179,9 @@ def edit_request(
     request_id: DatabaseId, new: PrayerRequestInput, user: User
 ) -> PrayerRequest:
     with open_db() as db:
+        lock_user(db, user.id)
+        if new.visibility == "public":
+            check_public_requests(db, user.id, request_id)
         edited = db.execute(
             "UPDATE requests SET user_name = %s, text = %s,"
             " description = coalesce(%s, description), visibility = %s,"
