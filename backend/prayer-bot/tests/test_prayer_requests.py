@@ -164,8 +164,10 @@ def test_refuses_everyone_when_token_is_missing(client, monkeypatch):
 
 def test_many_saves_at_once_all_succeed(client):
     def save(number: int) -> int:
-        return client.post(URL, json=body(str(number)), headers=login()).status_code
+        # Four each for 15 people, because of the limit on public requests.
+        headers = login(number % 15 + 1)
+        return client.post(URL, json=body(str(number), "public"), headers=headers).status_code
 
     with ThreadPoolExecutor(60) as pool:
         assert set(pool.map(save, range(60))) == {201}
-    assert len(client.get(URL, headers=login()).json()) == 60
+    assert len(client.get(f"{URL}/public", headers=login()).json()) == 60

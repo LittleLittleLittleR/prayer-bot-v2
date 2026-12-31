@@ -50,6 +50,10 @@ straight away, each in a message of its own. Nothing says who prayed, but you ma
 recognise a voice.
 If Telegram asks whether the bot may message you, allow it, or no messages will arrive.
 
+To keep the lists useful for everyone, there are limits on how many requests and written or
+voice prayers one person can send. The app tells you if you reach one. Tapping **I prayed**
+has no limit.
+
 You can only edit or delete your own requests. If the app says your session has ended,
 close it and open it again from the bot.
 

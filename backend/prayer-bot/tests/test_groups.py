@@ -322,12 +322,15 @@ def test_cannot_change_people_of_another_group(client):
 def test_saving_while_being_removed(client):
     """Both at once must work, and must never leave a request shared afterwards."""
     group = create(client)
+    new = client.post(URL, json=body("New"), headers=login(2))
+    request_id = new.json()["id"]
+    edit = body("Edited", "groups") | {"group_ids": [group["id"]]}
     with ThreadPoolExecutor(2) as pool:
         for _ in range(25):
             add(client, group["id"], 2)
-            request_id = share(client, [group["id"]], user_id=2).json()["id"]
+            shared = client.put(f"{URL}/{request_id}", json=edit, headers=login(2))
+            assert shared.status_code == 200
             url = member_url(client, group["id"], 2)
-            edit = body("Edited", "groups") | {"group_ids": [group["id"]]}
             edited = pool.submit(
                 client.put, f"{URL}/{request_id}", json=edit, headers=login(2)
             )

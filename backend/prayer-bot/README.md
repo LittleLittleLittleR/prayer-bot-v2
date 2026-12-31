@@ -150,6 +150,7 @@ copy of the app.
 | `main.py` | The API routes and the rules for valid input. It also serves the built page |
 | `groups.py` | The routes and rules for groups |
 | `prayers.py` | Praying for a request, by a tap, written words or a voice recording |
+| `limits.py` | How many requests and prayers one person can send |
 | `telegram_auth.py` | Checks Telegram's signature and works out who the user is |
 | `telegram_notify.py` | Calls Telegram, for example to tell someone their request was prayed for |
 | `database.py` | Creates the tables and opens database connections |
@@ -158,6 +159,7 @@ copy of the app.
 | `tests/test_prayer_requests.py` | Tests the API, including who can see and change what |
 | `tests/test_prayers.py` | Tests "I prayed" and its message, with a fake Telegram server |
 | `tests/test_personal_prayers.py` | Tests written and voice prayers, and that they stay anonymous |
+| `tests/test_limits.py` | Tests the limits, also with many calls at once |
 | `tests/test_groups.py` | Tests who can change a group and see its requests |
 | `tests/test_data_safety.py` | Tests backups, and that updates keep saved requests |
 | `dist/` | The built page. `npm run build` creates it, and Git ignores it |
@@ -220,12 +222,24 @@ stays.
 | 409 | The user has already prayed for this request, or tried to remove themselves instead of leaving |
 | 413, 415 | The recording is too big, or not a kind that Telegram plays |
 | 422 | The input is not valid |
+| 429 | The user has reached a [limit](#limits) |
 | 502 | Telegram refused, so the prayer was not counted |
 | 503 | The server has no `TELEGRAM_BOT_TOKEN` |
 | 504 | Telegram gave no clear answer, so the prayer was counted but may not have arrived |
 
 While the server runs, http://localhost:8000/docs lists the routes and fields. You
 can't try them out there, because it has no Telegram sign-in.
+
+### Limits
+
+These stop one person from flooding the bot. Each person has a limit on new
+requests in 24 hours, on requests shared with everyone at a time, and on written and voice
+prayers in 24 hours. The numbers are at the top of `limits.py`. The messages leave them out
+on purpose.
+
+The counts come from the saved requests and prayers, so deleting a request makes room for
+another. Prayers that Telegram refused don't count. A plain "I prayed" has no limit,
+because it works once for each request and never sends more than one message an hour.
 
 ## Database
 

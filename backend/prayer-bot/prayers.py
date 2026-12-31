@@ -12,6 +12,7 @@ from pydantic import BaseModel, StringConstraints
 
 from database import open_db
 from groups import DatabaseId
+from limits import check_personal_prayers, lock_user
 from telegram_auth import User
 from telegram_notify import File, call_telegram, notify_requester
 
@@ -116,6 +117,7 @@ def send_personal_prayer(
     again. If Telegram never answered, it counts, so that it can't be sent twice.
     """
     with open_db() as db:
+        lock_user(db, user_id)
         request = lock_request(db, request_id, user_id)
         added = db.execute(
             "INSERT INTO prayers (request_id, user_id, personal, notified_at)"
@@ -124,6 +126,7 @@ def send_personal_prayer(
         )
         if added.rowcount == 0:
             raise HTTPException(409, ALREADY_PRAYED)
+        check_personal_prayers(db, user_id)
         your_request = f"Your request: {quote(request['text'])}"
         # Inside the block, so that an error here also undoes the saved prayer.
         if voice:
