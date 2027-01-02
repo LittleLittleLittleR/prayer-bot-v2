@@ -12,6 +12,7 @@ from limits import (
     TOO_MANY_PRAYERS,
     TOO_MANY_PUBLIC,
     TOO_MANY_REQUESTS,
+    TOO_MANY_UPDATES,
 )
 from test_personal_prayers import record, write
 from test_prayer_requests import URL, body, login
@@ -40,7 +41,7 @@ def save_public_requests(count, user_id=1) -> list[int]:
 
 
 def test_messages_do_not_tell_the_numbers():
-    messages = TOO_MANY_REQUESTS + TOO_MANY_PUBLIC + TOO_MANY_PRAYERS
+    messages = TOO_MANY_REQUESTS + TOO_MANY_PUBLIC + TOO_MANY_PRAYERS + TOO_MANY_UPDATES
     assert not any(character.isdigit() for character in messages)
 
 

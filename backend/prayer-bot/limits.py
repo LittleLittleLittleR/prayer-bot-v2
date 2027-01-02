@@ -9,6 +9,8 @@ MAX_PUBLIC_REQUESTS = 10
 # Written and voice prayers together. "I prayed" has no limit, because one person can
 # only tap it once for each request, and its messages are at most one an hour.
 MAX_PERSONAL_PRAYERS_A_DAY = 20
+# On all of a person's requests together. Each one is a message to every follower.
+MAX_UPDATES_A_DAY = 10
 
 # Shown to users. They leave out the numbers on purpose.
 TOO_MANY_REQUESTS = "You have reached the limit for new requests. Please try again later."
@@ -19,6 +21,7 @@ TOO_MANY_PUBLIC = (
 TOO_MANY_PRAYERS = (
     "You have reached the limit for written and voice prayers. Please try again later."
 )
+TOO_MANY_UPDATES = "You have reached the limit for updates. Please try again later."
 
 
 def lock_user(db: Connection, user_id: int) -> None:
@@ -71,3 +74,15 @@ def check_personal_prayers(db: Connection, user_id: int) -> None:
     ).fetchone()["n"]
     if sent > MAX_PERSONAL_PRAYERS_A_DAY:
         raise HTTPException(429, TOO_MANY_PRAYERS)
+
+
+def check_updates(db: Connection, user_id: int) -> None:
+    """Refuse an update that was just added, if it is one too many. Needs lock_user first."""
+    posted = db.execute(
+        "SELECT count(*) AS n FROM request_updates AS u"
+        " JOIN requests AS r ON r.id = u.request_id"
+        " WHERE r.user_id = %s AND u.created_at > now() - interval '1 day'",
+        (user_id,),
+    ).fetchone()["n"]
+    if posted > MAX_UPDATES_A_DAY:
+        raise HTTPException(429, TOO_MANY_UPDATES)

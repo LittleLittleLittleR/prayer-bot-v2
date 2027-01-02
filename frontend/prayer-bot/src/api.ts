@@ -13,6 +13,9 @@ export type RequestInput = {
   group_ids: number[]
 }
 
+/** How a request is going, as told by its requester. */
+export type RequestUpdate = { id: number; text: string; created_at: string }
+
 export type PrayerRequest = Omit<RequestInput, 'group_ids'> & {
   id: number
   created_at: string
@@ -21,6 +24,10 @@ export type PrayerRequest = Omit<RequestInput, 'group_ids'> & {
   name: string | null
   /** Whether the user has prayed for it. */
   prayed: boolean
+  /** Whether the user gets its updates. */
+  followed: boolean
+  /** The newest comes first. */
+  updates: RequestUpdate[]
   /** How many people prayed, or null on other people's requests. */
   prayer_count: number | null
   /** The groups it is shared with. Always empty on other people's requests. */
@@ -50,8 +57,8 @@ export type GroupDetails = Group & {
   members: Member[]
 }
 
-/** Which requests to list: the user's own, a group's (by its id), or everyone's. */
-export type Source = 'mine' | 'public' | number
+/** Which requests to list: a group's (by its id), or one of the other tabs. */
+export type Source = 'mine' | 'followed' | 'public' | number
 
 const REQUESTS = '/api/prayer-requests'
 const GROUPS = '/api/groups'
@@ -95,7 +102,11 @@ async function call(
 }
 
 export async function listRequests(source: Source): Promise<PrayerRequest[]> {
-  const urls = { mine: REQUESTS, public: `${REQUESTS}/public` }
+  const urls = {
+    mine: REQUESTS,
+    followed: `${REQUESTS}/followed`,
+    public: `${REQUESTS}/public`,
+  }
   const url =
     typeof source === 'number' ? `${GROUPS}/${source}/prayer-requests` : urls[source]
   return (await call(url)).json()
@@ -119,6 +130,22 @@ export async function sendPrayer(id: number, prayer?: string | Blob): Promise<vo
   } else {
     await call(`${REQUESTS}/${id}/prayers`, 'POST', prayer ? { text: prayer } : undefined)
   }
+}
+
+export async function setFollowed(id: number, followed: boolean): Promise<void> {
+  await call(`${REQUESTS}/${id}/follow`, followed ? 'PUT' : 'DELETE')
+}
+
+/**
+ * Adds an update to the user's own request, and sends it to the followers. Trying again
+ * with the same key never adds it twice.
+ */
+export async function postUpdate(id: number, text: string, key: string): Promise<void> {
+  await call(`${REQUESTS}/${id}/updates`, 'POST', { text, key })
+}
+
+export async function deleteUpdate(id: number, updateId: number): Promise<void> {
+  await call(`${REQUESTS}/${id}/updates/${updateId}`, 'DELETE')
 }
 
 export async function listGroups(): Promise<Group[]> {

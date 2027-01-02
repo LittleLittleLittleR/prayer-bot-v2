@@ -95,6 +95,11 @@ def test_backup_can_be_restored(client, store, empty_database_url, monkeypatch):
             "INSERT INTO request_groups SELECT max(r.id), max(g.id)"
             " FROM requests AS r, prayer_groups AS g"
         )
+        db.execute("INSERT INTO follows SELECT max(id), 5 FROM requests")
+        db.execute(
+            "INSERT INTO request_updates (request_id, key, text)"
+            " SELECT max(id), gen_random_uuid(), 'Going well' FROM requests"
+        )
     before = everything()
     assert all(before.values())
     assert run_backup(client).status_code == 200

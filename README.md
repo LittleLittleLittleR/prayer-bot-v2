@@ -13,11 +13,11 @@ to yourself.
 
 | Your requests | Adding one | Everyone's requests |
 | --- | --- | --- |
-| ![The Mine tab, listing two of the user's own requests with Edit and Delete buttons, one of them prayed for by 3 people](docs/images/mine.png) | ![The form for a new request, with My groups and one group chosen](docs/images/add.png) | ![The Everyone tab, listing requests from three people, one of them shown as Anonymous, with Pray for this buttons](docs/images/everyone.png) |
+| ![The Mine tab, listing two of the user's own requests with Add update, Edit and Delete buttons, one of them prayed for by 2 people](docs/images/mine.png) | ![The form for a new request, with My groups and one group chosen](docs/images/add.png) | ![The Everyone tab, listing requests from two people, one of them shown as Anonymous, with Follow links and Pray for this buttons](docs/images/everyone.png) |
 
-| Praying for one | A group |
-| --- | --- |
-| ![One request in large text with its details, above the I prayed button, which has an arrow at its side](docs/images/pray.png) | ![A group in the Groups tab, with its members and two requests shared with it](docs/images/group.png) |
+| Praying for one | A group | Following one |
+| --- | --- | --- |
+| ![One request in large text with its details, above the I prayed button, which has an arrow at its side](docs/images/pray.png) | ![A group in the Groups tab, with its members and two requests shared with it](docs/images/group.png) | ![The Following tab, listing one request with its latest update, and links to read more or unfollow](docs/images/following.png) |
 
 The names and requests in these pictures are made up.
 
@@ -40,7 +40,14 @@ phone the app opens as a half-height panel. Telegram Desktop opens a separate wi
   - **Write a prayer** sends the person your words, up to 2,000 characters.
   - **Record a prayer** sends a voice recording of up to 3 minutes. You can listen to it
     first. Telegram asks once whether the app may use your microphone.
-- **Read more:** this appears under requests that have more details.
+- **Follow:** tap **Follow** under someone's request to hear how it goes. The bot sends
+  you each new update, and the **Following** tab lists what you follow. Tap **Unfollow** to
+  stop. Nobody is told that you follow a request.
+- **Add update:** tell people how your own request is going, in up to 1,000 characters.
+  Everyone who can see the request can read its 20 newest updates. To remove one, tap **Read more**,
+  then **Delete update**. Messages that the bot already sent stay in people's
+  chats, also if you hide or delete the request.
+- **Read more:** this appears under requests that have more details or updates.
 
 When people pray for your request, the bot sends you a message such as "3 more people
 prayed for you!", counting those since its last message. It sends at most one an hour for
@@ -50,8 +57,8 @@ straight away, each in a message of its own. Nothing says who prayed, but you ma
 recognise a voice.
 If Telegram asks whether the bot may message you, allow it, or no messages will arrive.
 
-To keep the lists useful for everyone, there are limits on how many requests and written or
-voice prayers one person can send. The app tells you if you reach one. Tapping **I prayed**
+To keep the lists useful for everyone, there are limits on how many requests, updates and
+written or voice prayers one person can send. The app tells you if you reach one. Tapping **I prayed**
 has no limit.
 
 You can only edit or delete your own requests. If the app says your session has ended,
@@ -82,6 +89,8 @@ can leave at any time.
 
 ### Who can see a request
 
+Your choice also covers the request's updates.
+
 | Your choice | What other users see |
 | --- | --- |
 | **Only me** (already chosen, unless you start inside a group) | Nothing |
@@ -89,13 +98,18 @@ can leave at any time.
 | **Everyone using the bot** | Your request, any details, its date and your Telegram first name |
 | **Hide my name**, with either of those two | The name is "Anonymous". In a small group, people may still guess |
 
+If you change who can see a request, people who can no longer see it stop getting its
+updates, and it leaves their **Following** tab. The same happens when someone leaves the
+group. If they can see it again later, they still follow it. The bot never adds your name to an
+update.
+
 The **Mine** tab shows all your own requests. The **Everyone** tab shows the 100 newest
 requests shared with everyone, including yours. "Everyone" means anyone who opens the bot, not only
 people you know.
 
 **Whoever runs the bot can still read everything in its database.** That includes "Only
 me" requests, the names and Telegram user IDs behind "Anonymous" ones, the user IDs of
-people who prayed, and whether they sent a written or voice prayer, and the name and username of everyone who has opened the bot. Don't write anything you would not want them to read.
+people who prayed or follow a request, whether they sent a written or voice prayer, every update, and the name and username of everyone who has opened the bot. Don't write anything you would not want them to read.
 
 Written and voice prayers are not saved in the database. They pass through the bot, and
 stay in the Telegram chat of the person who received them.
@@ -132,6 +146,5 @@ signature proves who the user is, so there are no passwords.
 
 In no promised order:
 
-- Follow a request and get status updates.
 - Get a daily reminder to pray.
 - Share a request with chosen people only.

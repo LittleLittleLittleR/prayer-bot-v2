@@ -6,13 +6,15 @@ import { GroupMembers } from './GroupMembers'
 import { RequestCard } from './RequestCard'
 import { RequestForm } from './RequestForm'
 import { telegram } from './telegram'
+import { UpdateForm } from './UpdateForm'
 import './App.css'
 
-type Tab = 'mine' | 'groups' | 'public'
+type Tab = 'mine' | 'groups' | 'followed' | 'public'
 
 const EMPTY = {
   mine: 'Nothing here yet. Add your first prayer request.',
   groups: 'Nothing shared with this group yet.',
+  followed: 'Nothing here yet. Tap Follow under a request to hear how it goes.',
   public: 'Nobody has shared a prayer request yet.',
 }
 
@@ -27,6 +29,8 @@ function App() {
   const [error, setError] = useState('')
   /** What the form is open for: a new request, an existing one, or null if closed. */
   const [editing, setEditing] = useState<'new' | PrayerRequest | null>(null)
+  /** The request that the user is writing an update on, or null. */
+  const [updating, setUpdating] = useState<PrayerRequest | null>(null)
 
   /** Which requests are on screen, or null on the list of groups. */
   const source: Source | null = tab === 'groups' ? (group?.id ?? null) : tab
@@ -52,9 +56,9 @@ function App() {
   }
 
   /** Kept in the list, so it is still there after the form was open. */
-  function markPrayed(id: number) {
+  function change(id: number, changes: Partial<PrayerRequest>) {
     setRequests(
-      (list) => list?.map((r) => (r.id === id ? { ...r, prayed: true } : r)) ?? null,
+      (list) => list?.map((r) => (r.id === id ? { ...r, ...changes } : r)) ?? null,
     )
   }
 
@@ -63,6 +67,7 @@ function App() {
     setGroup(nextGroup)
     setRequests(null)
     setEditing(null)
+    setUpdating(null)
     reload()
   }
 
@@ -75,7 +80,7 @@ function App() {
     )
   }
 
-  // The form takes over the page, so nothing else can close it and lose typed text.
+  // A form takes over the page, so nothing else can close it and lose typed text.
   if (editing) {
     return (
       <main>
@@ -90,6 +95,19 @@ function App() {
     )
   }
 
+  if (updating) {
+    return (
+      <main>
+        <h1>New update</h1>
+        <UpdateForm
+          request={updating}
+          onSaved={() => show(tab, group)}
+          onCancel={() => setUpdating(null)}
+        />
+      </main>
+    )
+  }
+
   return (
     <main>
       <h1>{group?.name ?? 'Prayer requests'}</h1>
@@ -99,6 +117,9 @@ function App() {
         </button>
         <button aria-pressed={tab === 'groups'} onClick={() => show('groups')}>
           Groups
+        </button>
+        <button aria-pressed={tab === 'followed'} onClick={() => show('followed')}>
+          Following
         </button>
         <button aria-pressed={tab === 'public'} onClick={() => show('public')}>
           Everyone
@@ -134,8 +155,13 @@ function App() {
             key={request.id}
             request={request}
             onEdit={() => setEditing(request)}
+            onUpdate={() => setUpdating(request)}
             onDeleted={reload}
-            onPrayed={() => markPrayed(request.id)}
+            onUpdateDeleted={(id) =>
+              change(request.id, { updates: request.updates.filter((u) => u.id !== id) })
+            }
+            onPrayed={() => change(request.id, { prayed: true })}
+            onFollowed={(followed) => change(request.id, { followed })}
           />
         ))}
       </ul>

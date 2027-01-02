@@ -15,23 +15,32 @@ from vercel.headers import set_headers
 
 from backup import save_backup
 from database import MAX_DATABASE_INTEGER, create_tables, open_db
+from follows import router as follows_router
 from groups import DatabaseId, find_group, save_user, share_with_groups
 from groups import router as groups_router
 from limits import check_new_requests, check_public_requests, lock_user
+from prayers import VISIBLE_TO_VIEWER
 from prayers import router as prayers_router
 from telegram_auth import User
 
 FRONTEND_DIST = Path(__file__).parent / "dist"
 MAX_LISTED_REQUESTS = 100
+MAX_LISTED_UPDATES = 20  # for each request
 
 # What a user may know about a request. It never includes the user id, and the name
 # is left out when the requester chose to hide it. Only the requester gets the count and
 # the names of the groups.
-SELECT_REQUESTS = """
+SELECT_REQUESTS = f"""
 SELECT id, text, description, created_at, visibility, anonymous, user_id = %(viewer)s AS mine,
        CASE WHEN anonymous THEN NULL ELSE user_name END AS name,
        EXISTS (SELECT FROM prayers
                WHERE request_id = requests.id AND user_id = %(viewer)s) AS prayed,
+       EXISTS (SELECT FROM follows
+               WHERE request_id = requests.id AND user_id = %(viewer)s) AS followed,
+       ARRAY(SELECT json_build_object('id', u.id, 'text', u.text, 'created_at', u.created_at)
+             FROM request_updates AS u
+             WHERE u.request_id = requests.id AND u.text <> ''
+             ORDER BY u.id DESC LIMIT {MAX_LISTED_UPDATES}) AS updates,
        CASE WHEN user_id = %(viewer)s THEN
            (SELECT count(*) FROM prayers WHERE request_id = requests.id)
        END AS prayer_count,
@@ -53,6 +62,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
 app = FastAPI(title="Prayer bot", lifespan=lifespan)
 app.include_router(groups_router)
 app.include_router(prayers_router)
+app.include_router(follows_router)
 
 Visibility = Literal["only_me", "groups", "public"]
 
@@ -97,6 +107,12 @@ class RequestGroup(BaseModel):
     name: str
 
 
+class RequestUpdate(BaseModel):
+    id: int
+    text: str
+    created_at: datetime
+
+
 class PrayerRequest(BaseModel):
     id: int
     text: str
@@ -107,6 +123,9 @@ class PrayerRequest(BaseModel):
     mine: bool
     name: str | None
     prayed: bool
+    followed: bool
+    # The newest comes first.
+    updates: list[RequestUpdate]
     prayer_count: int | None
     groups: list[RequestGroup]
 
@@ -129,6 +148,19 @@ def list_public_requests(user: User) -> list[PrayerRequest]:
         rows = db.execute(
             SELECT_REQUESTS + "WHERE visibility = 'public' ORDER BY id DESC LIMIT %(limit)s",
             {"viewer": user.id, "limit": MAX_LISTED_REQUESTS},
+        ).fetchall()
+    return [PrayerRequest(**row) for row in rows]
+
+
+@app.get("/api/prayer-requests/followed")
+def list_followed_requests(user: User) -> list[PrayerRequest]:
+    """All requests that the user follows and can still see. Any of them can be unfollowed."""
+    with open_db() as db:
+        rows = db.execute(
+            SELECT_REQUESTS
+            + "WHERE id IN (SELECT request_id FROM follows WHERE user_id = %(viewer)s)"
+            f" AND {VISIBLE_TO_VIEWER} ORDER BY id DESC",
+            {"viewer": user.id},
         ).fetchall()
     return [PrayerRequest(**row) for row in rows]
 
