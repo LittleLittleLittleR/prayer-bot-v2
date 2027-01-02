@@ -76,6 +76,11 @@ function App() {
       <main>
         <h1>Prayer requests</h1>
         <p className="hint">Please open this page from the prayer bot in Telegram.</p>
+        <p>
+          <a className="guide" href="/guide.html">
+            See how the bot works
+          </a>
+        </p>
       </main>
     )
   }

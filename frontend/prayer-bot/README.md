@@ -8,6 +8,7 @@ TypeScript and Vite. The [main README](../../README.md) shows what it looks like
 | File | What it does |
 | --- | --- |
 | `index.html` | Loads Telegram's script, then the app |
+| `public/guide.html` | The picture guide, a plain page that also opens outside Telegram. Its pictures are in `public/guide` |
 | `src/App.tsx` | The whole screen: the tabs, the list, and when the form is open |
 | `src/RequestCard.tsx` | One request, with its latest update. It has Add update, Edit and Delete buttons, or "Follow" and "Pray for this" on other people's |
 | `src/PrayerScreen.tsx` | One request opened on its own screen, with the ways to pray for it |
@@ -48,6 +49,12 @@ Start the backend first, as described in its
 In a normal browser the page only says to open it from Telegram, because Telegram
 provides the sign-in. To see the rest, follow
 [Try it in Telegram](../../backend/prayer-bot/README.md#try-it-in-telegram).
+
+### The picture guide
+
+With `npm run dev`, it is at http://localhost:5173/guide.html. When you change a screen or
+a message of the bot, update the guide too. Its pictures are 375 by 660 pixels at double
+size, and show only made-up people.
 
 ### Recording
 
