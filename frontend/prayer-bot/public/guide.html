@@ -1,0 +1,340 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <title>Prayer bot guide</title>
+    <meta name="description" content="See how the prayer bot works: what you tap, and what the bot sends." />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <link rel="icon" type="image/svg+xml" href="favicon.svg" />
+    <!--
+      A picture guide for people who use the bot. It is a plain page, so it opens without
+      Telegram. The pictures in guide/ come from the real app with made-up people. The bot's
+      messages are typed here, so change them when prayers.py, follows.py or
+      telegram_notify.py changes its words.
+    -->
+    <style>
+      :root {
+        color-scheme: light dark;
+        --bg: light-dark(#ffffff, #10181f);
+        --tint: light-dark(#eaf3fa, #172430);
+        --text: light-dark(#17212b, #eef3f7);
+        --hint: light-dark(#566370, #a3b1bd);
+        --blue: #1f6aa3;
+        --link: light-dark(#1f6aa3, #7fc0f0);
+        --chat: light-dark(#bcd9ea, #21394a);
+        --bubble: light-dark(#ffffff, #10202c);
+        font: 17px/1.55 system-ui, sans-serif;
+        scroll-padding-top: 76px;
+      }
+      :root[data-theme='light'] { color-scheme: light; }
+      :root[data-theme='dark'] { color-scheme: dark; }
+      * { box-sizing: border-box; min-width: 0; }
+      body { margin: 0; background: var(--bg); color: var(--text); }
+      h1, h2, h3, p, ul, ol, figure { margin: 0; }
+      a { color: var(--link); }
+      :focus-visible { outline: 3px solid #f2a33a; outline-offset: 2px; }
+
+      .band { padding: clamp(36px, 6vw, 72px) max(20px, calc((100% - 1120px) / 2)); }
+      .band:nth-of-type(even) { background: var(--tint); }
+
+      header { overflow: hidden; background: var(--blue); color: #fff; }
+      header .band { display: grid; gap: 40px; padding-bottom: 0; }
+      h1 { font-size: clamp(34px, 5.5vw, 54px); line-height: 1.08; text-wrap: balance; }
+      header p, header ol { max-width: 34em; margin-top: 18px; }
+      header ol { padding-left: 1.3em; }
+      header li { margin-top: 6px; }
+      .scene { position: relative; display: flex; justify-content: center; height: 400px; }
+      .scene .bubble {
+        position: absolute; bottom: 150px; left: 50%; width: max-content; max-width: 290px;
+        translate: -50%; font-size: 18px; box-shadow: 0 8px 30px rgb(0 0 0 / 35%);
+      }
+
+      .scene small { display: block; color: var(--hint); font-size: 14px; }
+
+      nav { position: sticky; top: 0; z-index: 1; background: var(--bg); box-shadow: 0 1px 0 rgb(128 128 128 / 30%); }
+      nav ul { display: flex; gap: 4px; overflow-x: auto; padding: 8px max(12px, calc((100% - 1144px) / 2)); list-style: none; }
+      nav li { flex: none; }
+      nav a { display: block; padding: 8px 12px; border-radius: 10px; color: var(--text); text-decoration: none; }
+      nav a:hover { background: var(--tint); }
+      nav a[aria-current] { background: var(--blue); color: #fff; }
+
+      h2 { font-size: clamp(26px, 3.6vw, 36px); line-height: 1.15; }
+      .lead { max-width: 38em; margin-top: 10px; }
+      .show { display: grid; gap: 32px; margin-top: 28px; }
+      .steps { display: flex; gap: 24px; margin-inline: -20px; padding: 4px 20px 12px; overflow-x: auto; scroll-snap-type: x proximity; }
+      .steps figure { flex: 0 0 236px; scroll-snap-align: center; }
+      figcaption { min-height: 4.7em; margin-bottom: 12px; font-size: 16px; }
+      .phone { display: block; width: 236px; height: auto; border: 7px solid #17212b; border-radius: 26px; box-shadow: 0 6px 20px rgb(0 0 0 / 18%); }
+      :root .phone { outline: 1px solid rgb(128 128 128 / 40%); }
+
+      .chat { align-self: start; padding: 18px; border-radius: 18px; background: var(--chat); }
+      .chat h3 { margin-bottom: 14px; font-size: 16px; }
+      .chat .hint { margin: 14px 0 6px; font-size: 15px; }
+      .bubble { width: fit-content; padding: 10px 14px; border-radius: 16px 16px 16px 4px; background: var(--bubble); color: var(--text); font-size: 16px; line-height: 1.45; white-space: pre-line; overflow-wrap: anywhere; }
+      .voice { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; color: var(--link); }
+      .voice svg { flex: none; }
+      .tips { align-self: start; max-width: 30em; }
+      .tips h3 { margin-bottom: 8px; font-size: 18px; }
+      .tips p + p { margin-top: 10px; }
+
+      footer ul { max-width: 42em; margin-top: 14px; padding-left: 1.2em; }
+      footer li { margin-top: 8px; }
+
+      @media (min-width: 900px) {
+        header .band { grid-template-columns: 1fr 420px; align-items: center; }
+        header .band > div:first-child { padding-bottom: 60px; }
+        .scene { height: 480px; }
+        .show.two { grid-template-columns: auto minmax(0, 1fr); }
+        .steps { margin-inline: 0; padding-inline: 4px; }
+        .show.two .chat, .show.two .tips { margin-top: 92px; }
+        .messages { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; }
+      }
+      @media (prefers-reduced-motion: no-preference) { html { scroll-behavior: smooth; } }
+    </style>
+  </head>
+  <body>
+    <header>
+      <div class="band">
+        <div>
+          <h1>Ask for prayer, and know that people prayed</h1>
+          <p>
+            The prayer bot is a small app inside Telegram. This guide shows what you tap, and
+            what the bot then sends. Follow Hannah, who has exams, and Daniel, who prays for her.
+          </p>
+          <ol>
+            <li>Open the bot's chat in Telegram.</li>
+            <li>Tap the menu button beside the message box.</li>
+            <li>If Telegram asks whether the bot may message you, allow it.</li>
+          </ol>
+        </div>
+        <div class="scene">
+          <img class="phone" src="guide/pray.webp" width="750" height="1320" alt="Hannah's request on Daniel's phone, with the I prayed button" />
+          <p class="bubble"><small>Sent to Hannah</small>1 person prayed for you!</p>
+        </div>
+      </div>
+    </header>
+
+    <nav aria-label="Guide">
+      <ul>
+        <li><a href="#ask">Add, edit, delete</a></li>
+        <li><a href="#everyone">Everyone</a></li>
+        <li><a href="#groups">Groups</a></li>
+        <li><a href="#prayed">I prayed</a></li>
+        <li><a href="#send">Send a prayer</a></li>
+        <li><a href="#follow">Follow</a></li>
+        <li><a href="#update">Update</a></li>
+      </ul>
+    </nav>
+
+    <main>
+      <section class="band" id="ask">
+        <h2>Add, edit or delete a request</h2>
+        <p class="lead">Your own requests are in the <b>Mine</b> tab. You choose who sees each one.</p>
+        <div class="show">
+          <div class="steps" tabindex="0" role="group" aria-label="Pictures: add, edit or delete">
+            <figure>
+              <figcaption><b>Add.</b> Tap Add prayer request, write it, choose who can see it, then tap Save.</figcaption>
+              <img class="phone" src="guide/create.webp" width="750" height="1320" alt="The new request form, filled in, with Everyone using the bot chosen" />
+            </figure>
+            <figure>
+              <figcaption><b>Edit.</b> Tap Edit under your request. Change the words or who sees it.</figcaption>
+              <img class="phone" src="guide/edit.webp" width="750" height="1320" loading="lazy" alt="The same form, open to edit the request" />
+            </figure>
+            <figure>
+              <figcaption><b>Delete.</b> Tap Delete, then Yes, delete. You can't undo this.</figcaption>
+              <img class="phone" src="guide/delete.webp" width="750" height="1320" loading="lazy" alt="The Mine tab, where one request asks to Keep or Yes, delete" />
+            </figure>
+          </div>
+          <p class="lead"><b>No message is sent.</b> The bot tells nobody when you add, edit or delete a request.</p>
+        </div>
+      </section>
+
+      <section class="band" id="everyone">
+        <h2>See everyone's requests</h2>
+        <div class="show two">
+          <div class="steps" tabindex="0" role="group" aria-label="Pictures: everyone's requests">
+            <figure>
+              <figcaption>Daniel opens the <b>Everyone</b> tab and finds Hannah's request.</figcaption>
+              <img class="phone" src="guide/everyone.webp" width="750" height="1320" loading="lazy" alt="The Everyone tab, with Hannah's request first and an anonymous one below" />
+            </figure>
+          </div>
+          <div class="tips">
+            <h3>Good to know</h3>
+            <p>This tab shows requests that people shared with everyone who uses the bot, newest first.</p>
+            <p>If someone ticked Hide my name, you see Anonymous.</p>
+            <p>Tap Read more to see any details or updates.</p>
+          </div>
+        </div>
+      </section>
+
+      <section class="band" id="groups">
+        <h2>See your group's requests</h2>
+        <p class="lead">Groups are made inside the bot. They are separate from your Telegram group chats.</p>
+        <div class="show two">
+          <div class="steps" tabindex="0" role="group" aria-label="Pictures: group requests">
+            <figure>
+              <figcaption>Open the <b>Groups</b> tab and tap a group you are in.</figcaption>
+              <img class="phone" src="guide/groups.webp" width="750" height="1320" loading="lazy" alt="The Groups tab, listing Tuesday small group with 4 members" />
+            </figure>
+            <figure>
+              <figcaption>These requests are only for its members.</figcaption>
+              <img class="phone" src="guide/group.webp" width="750" height="1320" loading="lazy" alt="Tuesday small group, with its members line and a request from Grace" />
+            </figure>
+          </div>
+          <div class="tips">
+            <h3>Start a group</h3>
+            <p>Tap New group and name it. Then open the members line to add people by their Telegram username.</p>
+            <p>They need to have opened the bot once.</p>
+            <p>To share with a group, choose My groups when you add a request.</p>
+          </div>
+        </div>
+      </section>
+
+      <section class="band" id="prayed">
+        <h2>Tell someone you prayed</h2>
+        <div class="show two">
+          <div class="steps" tabindex="0" role="group" aria-label="Pictures: I prayed">
+            <figure>
+              <figcaption>Daniel taps <b>Pray for this</b>, prays, then taps <b>I prayed</b>.</figcaption>
+              <img class="phone" src="guide/pray.webp" width="750" height="1320" loading="lazy" alt="Hannah's request in large text, above the I prayed button" />
+            </figure>
+            <figure>
+              <figcaption>The request now shows <b>I Prayed!</b> on his phone.</figcaption>
+              <img class="phone" src="guide/prayed.webp" width="750" height="1320" loading="lazy" alt="The Everyone tab, where Hannah's request now says I Prayed!" />
+            </figure>
+          </div>
+          <div class="chat">
+            <h3>What Hannah receives in Telegram</h3>
+            <p class="bubble">1 person prayed for you!</p>
+            <p class="hint">Later, after two more people pray:</p>
+            <p class="bubble">2 more people prayed for you!</p>
+            <p class="hint">It never says who prayed. To keep her chat calm, these come at most once an hour for each request.</p>
+          </div>
+        </div>
+      </section>
+
+      <section class="band" id="send">
+        <h2>Send a written or voice prayer</h2>
+        <p class="lead">Instead of tapping I prayed, you can send your prayer. Your name is not included.</p>
+        <div class="show">
+          <div class="steps" tabindex="0" role="group" aria-label="Pictures: written or voice prayer">
+            <figure>
+              <figcaption>Tap the <b>arrow</b> beside I prayed and choose one.</figcaption>
+              <img class="phone" src="guide/menu.webp" width="750" height="1320" loading="lazy" alt="The menu above the arrow: Write a prayer, Record a prayer" />
+            </figure>
+            <figure>
+              <figcaption><b>Write.</b> Type your prayer, then tap Send prayer.</figcaption>
+              <img class="phone" src="guide/write.webp" width="750" height="1320" loading="lazy" alt="A typed prayer above the Send prayer button" />
+            </figure>
+            <figure>
+              <figcaption><b>Record.</b> Tap Start recording and pray aloud. Tap Stop when you finish.</figcaption>
+              <img class="phone" src="guide/record.webp" width="750" height="1320" loading="lazy" alt="A recording in progress, with a Stop button" />
+            </figure>
+            <figure>
+              <figcaption>Listen to it first, then tap <b>Send prayer</b> or record again.</figcaption>
+              <img class="phone" src="guide/listen.webp" width="750" height="1320" loading="lazy" alt="A player for the recording, with Send prayer and Record again" />
+            </figure>
+          </div>
+          <div class="chat">
+            <h3>What Hannah receives in Telegram</h3>
+            <div class="messages">
+              <div>
+                <p class="hint">A written prayer</p>
+                <p class="bubble">Someone wrote a prayer for you!
+
+Your request: “Strength and calm for my final exams next week.”
+
+Their words:
+Lord, give her a clear mind and good sleep this week. Help her remember what she has studied. Amen.</p>
+              </div>
+              <div>
+                <p class="hint">A voice prayer, which she can play in the chat</p>
+                <div class="bubble"><span class="voice"><svg viewBox="0 0 200 40" width="200" height="40" role="img" aria-label="Voice message"><circle cx="20" cy="20" r="20" fill="currentColor" /><path d="M15 11v18l14-9z" fill="var(--bubble)" /><path d="M54 16v8M62 12v16M70 17v6M78 8v24M86 13v14M94 16v8M102 10v20M110 6v28M118 14v12M126 17v6M134 11v18M142 15v10M150 9v22M158 14v12M166 17v6M174 12v16M182 16v8" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" /></svg>0:04</span>Someone recorded a prayer for you!
+
+Your request: “Strength and calm for my final exams next week.”</div>
+              </div>
+            </div>
+            <p class="hint">She may still recognise a voice.</p>
+          </div>
+        </div>
+      </section>
+
+      <section class="band" id="follow">
+        <h2>Follow a request</h2>
+        <div class="show two">
+          <div class="steps" tabindex="0" role="group" aria-label="Pictures: follow a request">
+            <figure>
+              <figcaption>Daniel taps <b>Follow</b> under Hannah's request. It changes to Unfollow.</figcaption>
+              <img class="phone" src="guide/follow.webp" width="750" height="1320" loading="lazy" alt="Hannah's request, with an Unfollow link" />
+            </figure>
+            <figure>
+              <figcaption>The <b>Following</b> tab keeps what he follows, with the latest update.</figcaption>
+              <img class="phone" src="guide/following.webp" width="750" height="1320" loading="lazy" alt="The Following tab, with Hannah's request and her update" />
+            </figure>
+          </div>
+          <div class="tips">
+            <h3>Good to know</h3>
+            <p>Following means the bot messages you when there is news.</p>
+            <p>Hannah gets no message about it. Nobody can see who follows a request.</p>
+          </div>
+        </div>
+      </section>
+
+      <section class="band" id="update">
+        <h2>Share an update</h2>
+        <div class="show two">
+          <div class="steps" tabindex="0" role="group" aria-label="Pictures: share an update">
+            <figure>
+              <figcaption>After her exams, Hannah taps <b>Add update</b> under her request.</figcaption>
+              <img class="phone" src="guide/update.webp" width="750" height="1320" loading="lazy" alt="The New update form, with Hannah's news typed in" />
+            </figure>
+            <figure>
+              <figcaption>It appears under her request, for everyone who can see that request.</figcaption>
+              <img class="phone" src="guide/updated.webp" width="750" height="1320" loading="lazy" alt="Hannah's request in the Mine tab, with 4 people prayed and her update" />
+            </figure>
+          </div>
+          <div class="chat">
+            <h3>What Daniel receives in Telegram</h3>
+            <p class="bubble">There is an update on a prayer request you follow.
+
+The request: “Strength and calm for my final exams next week.”
+
+The update:
+All finished! The last paper was hard, but I felt calm. Thank you for praying.</p>
+            <p class="hint">Only people who follow the request get this.</p>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer class="band">
+      <h2>Before you share</h2>
+      <ul>
+        <li>A new request starts as <b>Only me</b>, unless you add it inside a group.</li>
+        <li>Whoever runs the bot can read everything saved in it, also Only me requests. Written and voice prayers are not saved. They go straight to the person's chat.</li>
+        <li>There is more in the <a href="https://github.com/LittleLittleLittleR/prayer-bot-v2#how-to-use-it">full guide</a>.</li>
+      </ul>
+      <p class="lead">The people and requests in these pictures are made up.</p>
+    </footer>
+
+    <script>
+      // Marks the part of the guide that is on screen in the bar at the top.
+      const links = [...document.querySelectorAll('nav a')]
+      const bar = document.querySelector('nav ul')
+      const watcher = new IntersectionObserver(
+        (entries) => {
+          for (const { target, isIntersecting } of entries) {
+            const link = links.find((a) => a.hash === `#${target.id}`)
+            if (!isIntersecting) link.removeAttribute('aria-current')
+            else {
+              link.setAttribute('aria-current', 'true')
+              bar.scrollLeft = link.offsetLeft - bar.clientWidth / 2 + link.offsetWidth / 2
+            }
+          }
+        },
+        { rootMargin: '-30% 0px -69% 0px' }, // a thin line near the top of the screen
+      )
+      document.querySelectorAll('main section').forEach((section) => watcher.observe(section))
+    </script>
+  </body>
+</html>
