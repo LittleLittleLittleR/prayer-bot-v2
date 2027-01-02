@@ -5,7 +5,7 @@ import { GroupList } from './GroupList'
 import { GroupMembers } from './GroupMembers'
 import { RequestCard } from './RequestCard'
 import { RequestForm } from './RequestForm'
-import { telegram } from './telegram'
+import { openGuide, telegram } from './telegram'
 import { UpdateForm } from './UpdateForm'
 import './App.css'
 
@@ -115,7 +115,14 @@ function App() {
 
   return (
     <main>
-      <h1>{group?.name ?? 'Prayer requests'}</h1>
+      <div className="heading">
+        <h1>{group?.name ?? 'Prayer requests'}</h1>
+        {tab === 'mine' && (
+          <button className="link" onClick={openGuide}>
+            How it works
+          </button>
+        )}
+      </div>
       <nav>
         <button aria-pressed={tab === 'mine'} onClick={() => show('mine')}>
           Mine

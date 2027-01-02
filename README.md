@@ -24,7 +24,8 @@ The names and requests in these pictures are made up.
 ## How to use it
 
 New here? The [picture guide](https://prayer-bot-v2.vercel.app/guide.html) shows each
-screen and the messages that the bot sends. The details are below.
+screen and the messages that the bot sends. In the app, tap **How it works** in the
+**Mine** tab to open it. The details are below.
 
 Open the bot's chat in Telegram and tap the menu button beside the message box. On a
 phone the app opens as a half-height panel. Telegram Desktop opens a separate window.
