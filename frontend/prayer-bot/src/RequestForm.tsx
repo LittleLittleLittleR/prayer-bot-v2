@@ -143,6 +143,9 @@ export function RequestForm({ request, group, onSaved, onCancel }: Props) {
           </label>
         )}
       </fieldset>
+      {!!request?.updates.length && (
+        <p className="hint">Whoever can see the request can also read its updates.</p>
+      )}
       {error && <p role="alert">{error}</p>}
       <div className="actions">
         <button type="button" disabled={busy} onClick={onCancel}>

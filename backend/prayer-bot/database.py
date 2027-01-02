@@ -15,6 +15,8 @@ TABLES = [
     "prayer_groups",
     "group_members",
     "request_groups",
+    "follows",
+    "request_updates",
 ]
 
 MAX_DATABASE_INTEGER = 2**63 - 1
@@ -73,6 +75,24 @@ CREATE TABLE IF NOT EXISTS request_groups (
     request_id BIGINT NOT NULL REFERENCES requests (id) ON DELETE CASCADE,
     group_id BIGINT NOT NULL REFERENCES prayer_groups (id) ON DELETE CASCADE,
     PRIMARY KEY (request_id, group_id)
+);
+
+-- One row for each person who wants to hear about a request.
+CREATE TABLE IF NOT EXISTS follows (
+    request_id BIGINT NOT NULL REFERENCES requests (id) ON DELETE CASCADE,
+    user_id BIGINT NOT NULL,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    PRIMARY KEY (request_id, user_id)
+);
+
+-- How a request is going, as told by its requester.
+CREATE TABLE IF NOT EXISTS request_updates (
+    id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    request_id BIGINT NOT NULL REFERENCES requests (id) ON DELETE CASCADE,
+    key UUID NOT NULL, -- made up by the page, so that trying again can't add it twice
+    text TEXT NOT NULL, -- empty once the requester has deleted it
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    UNIQUE (request_id, key)
 )
 """
 

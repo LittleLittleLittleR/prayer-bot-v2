@@ -9,12 +9,14 @@ TypeScript and Vite. The [main README](../../README.md) shows what it looks like
 | --- | --- |
 | `index.html` | Loads Telegram's script, then the app |
 | `src/App.tsx` | The whole screen: the tabs, the list, and when the form is open |
-| `src/RequestCard.tsx` | One request, with its Edit and Delete buttons, or "Pray for this" on other people's |
+| `src/RequestCard.tsx` | One request, with its latest update. It has Add update, Edit and Delete buttons, or "Follow" and "Pray for this" on other people's |
 | `src/PrayerScreen.tsx` | One request opened on its own screen, with the ways to pray for it |
 | `src/VoiceRecorder.tsx` | Recording a prayer, listening back and sending it |
 | `src/voice.ts` | Uses the microphone |
 | `src/voiceFile.ts` | Turns a recording into a file that Telegram plays |
 | `src/RequestForm.tsx` | The form for adding or editing a request |
+| `src/UpdateForm.tsx` | The form for adding an update to a request |
+| `src/UpdateList.tsx` | The updates on an opened request, and deleting them |
 | `src/GroupList.tsx` | The list of groups, and the form to create one |
 | `src/GroupMembers.tsx` | One group's members, adding and removing them, and leaving |
 | `src/useIsOpen.ts` | Stops a late answer from moving the user to another view |

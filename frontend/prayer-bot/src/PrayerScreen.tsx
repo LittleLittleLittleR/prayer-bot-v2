@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { AlreadyCounted, sendPrayer } from './api'
 import type { PrayerRequest } from './api'
 import { confirmClosing } from './telegram'
+import { UpdateList } from './UpdateList'
 import { VoiceRecorder } from './VoiceRecorder'
 import type { Voice } from './VoiceRecorder'
 
@@ -10,11 +11,12 @@ const MAX_LENGTH = 2000
 type Props = {
   request: PrayerRequest
   onPrayed: () => void
+  onUpdateDeleted: (updateId: number) => void
   onClose: () => void
 }
 
 /** One request on a screen of its own, to read it in full and pray for it. */
-export function PrayerScreen({ request, onPrayed, onClose }: Props) {
+export function PrayerScreen({ request, onPrayed, onUpdateDeleted, onClose }: Props) {
   const dialog = useRef<HTMLDialogElement>(null)
   /** What the user is doing. "choosing" shows the "I prayed" button. */
   const [mode, setMode] = useState<'choosing' | 'writing' | 'recording'>('choosing')
@@ -90,6 +92,7 @@ export function PrayerScreen({ request, onPrayed, onClose }: Props) {
         {canPray && <p className="hint">Take a moment to pray</p>}
         <p className="title">{request.text}</p>
         {request.description && <p>{request.description}</p>}
+        <UpdateList request={request} onDeleted={onUpdateDeleted} />
       </div>
       {error && <p role="alert">{error}</p>}
       {request.prayed && <Prayed />}

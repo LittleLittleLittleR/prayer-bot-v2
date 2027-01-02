@@ -150,7 +150,8 @@ copy of the app.
 | `main.py` | The API routes and the rules for valid input. It also serves the built page |
 | `groups.py` | The routes and rules for groups |
 | `prayers.py` | Praying for a request, by a tap, written words or a voice recording |
-| `limits.py` | How many requests and prayers one person can send |
+| `follows.py` | Following a request, and posting and deleting updates on one |
+| `limits.py` | How many requests, updates and prayers one person can send |
 | `telegram_auth.py` | Checks Telegram's signature and works out who the user is |
 | `telegram_notify.py` | Calls Telegram, for example to tell someone their request was prayed for |
 | `database.py` | Creates the tables and opens database connections |
@@ -159,6 +160,7 @@ copy of the app.
 | `tests/test_prayer_requests.py` | Tests the API, including who can see and change what |
 | `tests/test_prayers.py` | Tests "I prayed" and its message, with a fake Telegram server |
 | `tests/test_personal_prayers.py` | Tests written and voice prayers, and that they stay anonymous |
+| `tests/test_follows.py` | Tests who gets an update, and that people who can no longer see a request don't |
 | `tests/test_limits.py` | Tests the limits, also with many calls at once |
 | `tests/test_groups.py` | Tests who can change a group and see its requests |
 | `tests/test_data_safety.py` | Tests backups, and that updates keep saved requests |
@@ -184,11 +186,16 @@ To add a feature, work in this order:
 | --- | --- |
 | `GET /api/prayer-requests` | Lists the user's own requests, newest first |
 | `GET /api/prayer-requests/public` | Lists the 100 newest shared requests |
+| `GET /api/prayer-requests/followed` | Lists the requests that the user follows and can still see |
 | `POST /api/prayer-requests` | Adds a request |
 | `PUT /api/prayer-requests/{id}` | Replaces one of the user's own requests |
-| `DELETE /api/prayer-requests/{id}` | Deletes one of the user's own requests, and its prayers |
+| `DELETE /api/prayer-requests/{id}` | Deletes one of the user's own requests, with its prayers, followers and updates |
 | `POST /api/prayer-requests/{id}/prayers` | Records that the user prayed for someone's shared request. With a `text` of up to 2,000 characters, also sends it to that person |
 | `POST /api/prayer-requests/{id}/voice-prayer` | Records that the user prayed, and sends that person a voice recording. The body is the file, as `audio/ogg` or `audio/mp4`, up to 4 MB |
+| `PUT /api/prayer-requests/{id}/follow` | Follows someone's request |
+| `DELETE /api/prayer-requests/{id}/follow` | Unfollows it. Also works if the user can no longer see it |
+| `POST /api/prayer-requests/{id}/updates` | Adds an update to one of the user's own requests, from a `text` of 1 to 1,000 characters, and sends it to the followers. `key` is a UUID that the page makes up for each update, and a second call with the same one does nothing |
+| `DELETE /api/prayer-requests/{id}/updates/{update_id}` | Deletes an update on one of the user's own requests |
 | `GET /api/groups` | Lists the groups the user is in |
 | `POST /api/groups` | Creates a group from a `name` of 1 to 50 characters |
 | `GET /api/groups/{id}` | Shows a group and its members |
@@ -233,12 +240,12 @@ can't try them out there, because it has no Telegram sign-in.
 ### Limits
 
 These stop one person from flooding the bot. Each person has a limit on new
-requests in 24 hours, on requests shared with everyone at a time, and on written and voice
-prayers in 24 hours. The numbers are at the top of `limits.py`. The messages leave them out
+requests in 24 hours, on requests shared with everyone at a time, on updates in 24 hours,
+and on written and voice prayers in 24 hours. The numbers are at the top of `limits.py`. The messages leave them out
 on purpose.
 
 The counts come from the saved requests and prayers, so deleting a request makes room for
-another. Prayers that Telegram refused don't count. A plain "I prayed" has no limit,
+another. Deleting only an update doesn't, because it was already sent. Prayers that Telegram refused don't count. A plain "I prayed" has no limit,
 because it works once for each request and never sends more than one message an hour.
 
 ## Database
@@ -273,6 +280,20 @@ retried, and the next one doesn't count those prayers again. Written and voice p
 work the other way round: they are not saved if Telegram refuses them, so that the sender
 can try again. If Telegram gives no clear answer in time, they are saved, so that nothing
 is sent twice.
+
+### Follows and updates
+
+| Table | What it holds |
+| --- | --- |
+| `follows` | Who follows which request, by Telegram user ID. The API never sends these to anyone |
+| `request_updates` | The updates on each request. Deleting one empties its `text` and keeps the row, so that it still counts towards the limit |
+
+Deleting a request deletes both. A follow stays when its request is hidden from that person,
+so who can see the request is checked again each time an update is read, and before every 8 messages
+while one is being sent. An update is saved first, and messages are not retried. One update
+stays below Telegram's limit of about 30 messages a second, and the requester waits until all
+are sent. If two big ones go out at once, Telegram may refuse some messages. Lists show the
+20 newest updates of each request.
 
 ### Voice prayers
 

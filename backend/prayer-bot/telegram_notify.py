@@ -3,7 +3,9 @@
 import json
 import logging
 import os
+from concurrent.futures import ThreadPoolExecutor
 from http.client import HTTPException
+from time import sleep
 from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
 from uuid import uuid4
@@ -11,6 +13,10 @@ from uuid import uuid4
 API_URL = "https://api.telegram.org"
 TIMEOUT_SECONDS = 5
 FILE_TIMEOUT_SECONDS = 20
+# Telegram refuses more than about 30 messages a second. Each sender waits after each
+# message, so one update stays below that.
+SENDERS = 8
+PAUSE_SECONDS = 0.3
 
 # A file name, its type and its content.
 File = tuple[str, str, bytes]
@@ -80,3 +86,19 @@ def notify_requester(user_id: int, new_prayers: int, told_before: bool) -> None:
     people = "person" if new_prayers == 1 else "people"
     text = f"{new_prayers} {more}{people} prayed for you!"
     call_telegram("sendMessage", chat_id=user_id, text=text)
+
+
+def notify_followers(user_ids: list[int], text: str) -> None:
+    """Send the same message to each of these people, SENDERS at a time."""
+
+    def send(user_id: int) -> None:
+        call_telegram(
+            "sendMessage",
+            chat_id=user_id,
+            text=text,
+            link_preview_options={"is_disabled": True},
+        )
+        sleep(PAUSE_SECONDS)
+
+    with ThreadPoolExecutor(SENDERS) as pool:
+        pool.map(send, user_ids)

@@ -16,12 +16,20 @@ from limits import check_personal_prayers, lock_user
 from telegram_auth import User
 from telegram_notify import File, call_telegram, notify_requester
 
-# Whether the viewer may see someone else's request.
-VISIBLE_TO_VIEWER = """
+
+def visible_to(person: str) -> str:
+    """SQL for whether someone may see another person's request.
+
+    The person is a column or placeholder in the query, never text from a user.
+    """
+    return f"""
 (visibility = 'public' OR visibility = 'groups' AND EXISTS (
     SELECT FROM request_groups AS r JOIN group_members AS m ON m.group_id = r.group_id
-    WHERE r.request_id = requests.id AND m.user_id = %(viewer)s))
+    WHERE r.request_id = requests.id AND m.user_id = {person}))
 """
+
+
+VISIBLE_TO_VIEWER = visible_to("%(viewer)s")
 
 ALREADY_PRAYED = "You have already prayed for this request. Nothing more was sent."
 NOT_DELIVERED = (

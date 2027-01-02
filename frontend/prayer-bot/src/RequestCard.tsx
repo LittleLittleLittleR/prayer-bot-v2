@@ -1,13 +1,18 @@
 import { useState } from 'react'
-import { deleteRequest } from './api'
+import { deleteRequest, setFollowed } from './api'
 import type { PrayerRequest } from './api'
 import { Prayed, PrayerScreen } from './PrayerScreen'
+import { askToNotify } from './telegram'
+import { UpdateText } from './UpdateList'
 
 type Props = {
   request: PrayerRequest
   onEdit: () => void
+  onUpdate: () => void
   onDeleted: () => void
+  onUpdateDeleted: (updateId: number) => void
   onPrayed: () => void
+  onFollowed: (followed: boolean) => void
 }
 
 /** Who asked and, on the user's own requests, who can see it. */
@@ -20,8 +25,16 @@ function describe({ mine, visibility, name, groups }: PrayerRequest) {
   return `${who} (you), visible to ${groups.map((group) => group.name).join(', ')}`
 }
 
-/** One prayer request. Its owner gets Edit and Delete buttons, and others can pray for it. */
-export function RequestCard({ request, onEdit, onDeleted, onPrayed }: Props) {
+/** One prayer request. Its owner can change it, and others can pray for it and follow it. */
+export function RequestCard({
+  request,
+  onEdit,
+  onUpdate,
+  onDeleted,
+  onUpdateDeleted,
+  onPrayed,
+  onFollowed,
+}: Props) {
   /** Deleting can't be undone, so it takes a second tap. */
   const [confirming, setConfirming] = useState(false)
   const [busy, setBusy] = useState(false)
@@ -41,6 +54,20 @@ export function RequestCard({ request, onEdit, onDeleted, onPrayed }: Props) {
     }
   }
 
+  async function handleFollow() {
+    const followed = !request.followed
+    setBusy(true)
+    setError('')
+    try {
+      await setFollowed(request.id, followed)
+      onFollowed(followed)
+      if (followed) askToNotify()
+    } catch (e) {
+      setError((e as Error).message)
+    }
+    setBusy(false)
+  }
+
   return (
     <li className="card">
       <p>{request.text}</p>
@@ -56,12 +83,24 @@ export function RequestCard({ request, onEdit, onDeleted, onPrayed }: Props) {
           {request.prayer_count === 1 ? '1 person' : `${request.prayer_count} people`} prayed
         </p>
       )}
-      {error && <p role="alert">{error}</p>}
-      {request.description && (
-        <button className="link" onClick={() => setOpen(true)}>
-          Read more
-        </button>
+      {request.updates.length > 0 && (
+        <div className="update">
+          <UpdateText update={request.updates[0]} />
+        </div>
       )}
+      {error && <p role="alert">{error}</p>}
+      <div className="links">
+        {(request.description || request.updates.length > 0) && (
+          <button className="link" onClick={() => setOpen(true)}>
+            Read more
+          </button>
+        )}
+        {!request.mine && (
+          <button className="link" disabled={busy} onClick={handleFollow}>
+            {request.followed ? 'Unfollow' : 'Follow'}
+          </button>
+        )}
+      </div>
       {request.prayed && <Prayed />}
       {!request.mine && !request.prayed && (
         <button className="pray" onClick={() => setOpen(true)}>
@@ -69,10 +108,16 @@ export function RequestCard({ request, onEdit, onDeleted, onPrayed }: Props) {
         </button>
       )}
       {open && (
-        <PrayerScreen request={request} onPrayed={onPrayed} onClose={() => setOpen(false)} />
+        <PrayerScreen
+          request={request}
+          onPrayed={onPrayed}
+          onUpdateDeleted={onUpdateDeleted}
+          onClose={() => setOpen(false)}
+        />
       )}
       {request.mine && !confirming && (
         <div className="actions">
+          <button onClick={onUpdate}>Add update</button>
           <button onClick={onEdit}>Edit</button>
           <button onClick={() => setConfirming(true)}>Delete</button>
         </div>
