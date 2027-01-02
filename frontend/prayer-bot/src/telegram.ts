@@ -11,6 +11,8 @@ type TelegramWebApp = {
   isVersionAtLeast: (version: string) => boolean
   /** Asks the user to let the bot send them messages. */
   requestWriteAccess: () => void
+  /** Opens a full web address in the browser, and leaves the app open. */
+  openLink: (url: string) => void
 }
 
 declare global {
@@ -37,4 +39,9 @@ export function askToNotify() {
   } catch {
     // Telegram throws if it is already asking. The request is saved either way.
   }
+}
+
+/** Opens the picture guide outside the app, because Telegram has no way back from it. */
+export function openGuide() {
+  telegram?.openLink(new URL('/guide.html', location.href).href)
 }
